@@ -47,7 +47,13 @@ const metaLine = (job: Work) => {
 </Section>
 
 <style>
-  .timeline { display: grid; gap: var(--space-4); list-style: none; }
+  /* minmax(0, 1fr): the column can't grow to fit a nowrap date and push the cards past the screen */
+  .timeline { 
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    list-style: none;
+  }
 
   /* Two columns, as in the CV: role/company, industry, then dates/location. */
   .head {

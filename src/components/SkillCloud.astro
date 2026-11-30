@@ -70,7 +70,8 @@ words.forEach((_, i) => {
     font-size: calc(var(--min) + (var(--max) - var(--min)) * var(--s, 0));
     line-height: 1.1;
     letter-spacing: -0.02em;
-    white-space: nowrap;
+    /* Phrases may wrap on narrow screens instead of forcing the page wider */
+    max-width: 100%;
     cursor: default;
 
     /* Each word takes one of the section colours (--tint, set per word). Score bands only set weight. */

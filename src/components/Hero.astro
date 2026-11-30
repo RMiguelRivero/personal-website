@@ -58,6 +58,10 @@ const location = basics.location?.countryCode
     min-height: min(88dvh, 56rem);
     padding-block: var(--space-16);
 
+    /* minmax(0, …): a column may not grow to fit its widest child (the cloud's longest phrase),
+       which pushed the whole intro past the screen edge on phones. */
+    grid-template-columns: minmax(0, 1fr);
+
     @media (width >= 64rem) {
       &:has(.side) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
     }
