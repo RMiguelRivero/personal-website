@@ -1,0 +1,12 @@
+dist/
+.astro/
+.vercel/
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+
+# AI
+.claude

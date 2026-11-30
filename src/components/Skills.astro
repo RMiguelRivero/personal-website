@@ -1,0 +1,107 @@
+---
+import type { Skill } from '../lib/resume';
+import { iconSvg, fallbackLabel } from '../lib/icons';
+import Section from './Section.astro';
+import { getLang, useTranslations } from '../i18n/ui';
+
+interface Props {
+  items: Skill[];
+}
+const { items } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+---
+
+<Section id="skills" title={t('section.skills')}>
+  <div class="groups">
+    {items.map((group) => (
+      <section class="card" data-reveal aria-label={group.name}>
+        <header>
+          <h3>{group.name}</h3>
+          {group.level && <span class="level">{group.level}</span>}
+        </header>
+        <ul class="badges">
+          {group.keywords?.map((k, i) => {
+            const svg = iconSvg(k, '1.5em');
+            return (
+              <li class="badge" data-reveal="scale" style={`--i:${i}`}>
+                {svg ? <Fragment set:html={svg} /> : <span class="fallback" aria-hidden="true">{fallbackLabel(k)}</span>}
+                <span>{k}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Section>
+
+<style>
+  .groups {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: var(--space-6);
+    & h3 { font-size: var(--fs-lg); }
+  }
+
+  .level {
+    font-size: var(--fs-xs);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .badges {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+    gap: var(--space-3);
+    list-style: none;
+  }
+
+  .badge {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-2);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+    text-align: center;
+    transition: color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), background var(--dur);
+
+    & :global(.icon) { color: var(--fg); }
+
+    &:hover {
+      color: var(--fg);
+      border-color: var(--border-strong);
+      background: var(--accent-soft);
+    }
+
+    /* Stagger the scroll-driven entry per badge */
+    @supports (animation-timeline: view()) {
+      animation-range: entry calc(5% + var(--i) * 2%) cover 25%;
+    }
+  }
+
+  .fallback {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+</style>

@@ -1,0 +1,141 @@
+---
+import type { Basics, Resume } from '../lib/resume';
+import SkillCloud from './SkillCloud.astro';
+import { iconSvg } from '../lib/icons';
+import { getLang, useTranslations, localeTags } from '../i18n/ui';
+
+interface Props {
+  basics: Basics;
+  resume?: Resume;
+}
+const { basics, resume } = Astro.props;
+const showCloud = (resume?.skills ?? []).some((s) => s.keywords?.length);
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const [firstName, ...restName] = (basics.name ?? '').split(' ');
+const location = basics.location?.countryCode
+  ? new Intl.DisplayNames([localeTags[lang].bcp47], { type: 'region' }).of(
+      basics.location.countryCode,
+    )
+  : undefined;
+---
+
+<section id="top" class="hero container" aria-labelledby="hero-title">
+  <div class="intro">
+    {location && (
+      <p class="status">
+        <svg class="pin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        {t('hero.basedIn')} {location}
+      </p>
+    )}
+    <h1 id="hero-title">
+      <span class="name"><span class="first">{firstName}</span>{restName.length ? ` ${restName.join(' ')}` : ''}</span>
+      {basics.label && <span class="label">{basics.label}</span>}
+    </h1>
+    {basics.summary && <p class="summary">{basics.summary}</p>}
+
+    <div class="actions">
+      <a class="btn" href="#contact">{t('hero.cta')}</a>
+      {basics.profiles?.map((p) => (
+        <a class="btn btn-ghost" href={p.url} rel="me noopener" target="_blank">
+          <Fragment set:html={iconSvg(p.network)} />
+          {p.network}
+        </a>
+      ))}
+    </div>
+  </div>
+
+  <div class="side">
+    {showCloud && <SkillCloud />}
+  </div>
+</section>
+
+<style>
+  .hero {
+    display: grid;
+    gap: var(--space-12);
+    align-items: center;
+    min-height: min(88dvh, 56rem);
+    padding-block: var(--space-16);
+
+    @media (width >= 64rem) {
+      &:has(.side) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+    }
+  }
+
+  .intro { display: grid; gap: var(--space-8); }
+
+  /* The hero is above the fold, so it loads in on a timer rather than on scroll
+     position (a scroll-driven reveal leaves it half-faded and blurred on phones). */
+  @media (prefers-reduced-motion: no-preference) {
+    .intro > * {
+      animation: hero-in 700ms var(--ease-out) both;
+
+      &:nth-child(2) { animation-delay: 80ms; }
+      &:nth-child(3) { animation-delay: 160ms; }
+      &:nth-child(4) { animation-delay: 240ms; }
+    }
+  }
+
+  @keyframes hero-in {
+    from { opacity: 0; translate: 0 1rem; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+  }
+
+  .pin {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  h1 {
+    display: grid;
+    gap: var(--space-4);
+    font-size: var(--fs-display);
+    font-weight: 500;
+
+    & .first { font-weight: 300; }
+
+    & .label {
+      font-size: var(--fs-xl);
+      font-weight: 300;
+      letter-spacing: -0.01em;
+      color: var(--fg-muted);
+    }
+  }
+
+  .summary {
+    font-size: var(--fs-lg);
+    color: var(--fg-muted);
+
+    /* Only cap the width in the two-column layout; when the hero is a single column, use the full width */
+    @media (width >= 64rem) { max-width: 38rem; }
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+
+    & :global(.icon) { width: 1em; height: 1em; }
+  }
+
+  .side {
+    display: grid;
+    gap: var(--space-6);
+    justify-items: center;
+  }
+</style>

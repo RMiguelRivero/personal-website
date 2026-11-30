@@ -1,0 +1,417 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "Miguel Rivero",
+    "label": "Senior Frontend Software Engineer",
+    "summary": "With 12+ years building in-house products, 9+ of them in iGaming, where every millisecond, live update and market rule matters, I design scalable frontend architecture: from microfrontend platforms to server-side rendering and caching strategies. I build with AI every day, breaking complex work into small, reviewable steps so speed never costs quality. Experienced in remote, international environments, I have led teams, mentored engineers and delivered as a senior individual contributor.",
+    "location": {
+      "countryCode": "ES"
+    },
+    "profiles": [
+      {
+        "network": "GitHub",
+        "username": "rmiguelrivero",
+        "url": "https://github.com/rmiguelrivero"
+      },
+      {
+        "network": "LinkedIn",
+        "username": "rmiguelrivero",
+        "url": "https://www.linkedin.com/in/rmiguelrivero"
+      }
+    ],
+    "image": "https://avatars.githubusercontent.com/u/8478733?s=400&u=b4d7fede0b1f23a415ee6b2dc67bed4faa495b42&v=4"
+  },
+  "work": [
+    {
+      "id": "casumo-senior",
+      "name": "Casumo",
+      "position": "Senior Frontend Engineer",
+      "url": "https://casumo.com",
+      "industry": "iGaming",
+      "description": "Online casino and sportsbook operator (B2C)",
+      "products": ["casumo.com"],
+      "location": "Remote (Spain)",
+      "workMode": "remote",
+      "startDate": "2023-09",
+      "endDate": null,
+      "current": true,
+      "highlights": [
+        "Drove the migration of a monolithic frontend serving up to 11 regulated markets to an isolated microfrontend architecture across independent repositories.",
+        "Built the orchestrator coordinating up to 12 microfrontends and streaming real-time server updates via WebSockets.",
+        "Centralised shared logic (authentication, balance, rewards) and design system components into a single source of truth, removing duplicated code and improving developer experience (DX).",
+        "Enabled autonomous deployments for 4 teams, increasing deployment frequency 3x.",
+        "Implemented server-side rendering (SSR), cutting initial page load times by 50% and resolving critical layout shift issues, improving Core Web Vitals and SEO rankings.",
+        "Built a client-side cache with a stale-while-revalidate strategy, backed by an edge Backend for Frontend (BFF), shielding players from multiple backend outages and faulty deployments.",
+        "Raised unit test coverage from around 20% to 70% with Vitest, holding new code to a higher coverage bar as the team worked towards a 90% target."
+      ],
+      "metrics": [
+        {
+          "label": "Regulated markets served",
+          "value": "11"
+        },
+        {
+          "label": "Microfrontends orchestrated",
+          "value": "12"
+        },
+        {
+          "label": "Teams deploying autonomously",
+          "value": "4"
+        },
+        {
+          "label": "Deployment frequency",
+          "value": "3x"
+        },
+        {
+          "label": "Initial page load time",
+          "value": "-50%"
+        },
+        {
+          "label": "Unit test coverage",
+          "value": "20% → 70%"
+        }
+      ],
+      "techStack": [
+        "SvelteKit",
+        "React",
+        "Tailwind",
+        "TypeScript",
+        "JavaScript",
+        "HTML5",
+        "Vite",
+        "Vitest",
+        "Git",
+        "GitHub",
+        "Jira",
+        "CometD",
+        "WebSockets",
+        "Sentry",
+        "bunny.net",
+        "Hono",
+        "SQLite",
+        "Jenkins",
+        "Claude Code",
+        "Copilot",
+        "WordPress",
+        "Directus",
+        "Payload",
+        "Imgix"
+      ]
+    },
+    {
+      "id": "casumo-tech-lead",
+      "name": "Casumo",
+      "position": "Frontend Tech Lead",
+      "url": "https://casumo.com",
+      "industry": "iGaming",
+      "description": "Online casino operator (B2C), Casumo group",
+      "products": ["dunder.com", "kazoom.com"],
+      "location": "Remote (Spain)",
+      "workMode": "remote",
+      "startDate": "2021-02",
+      "endDate": "2023-09",
+      "current": false,
+      "highlights": [
+        "Led the frontend migration of our existing codebase to Casumo's infrastructure after Casumo acquired my team from GiG.",
+        "Planned and drove the modernisation of the stack, migrating roughly 62,000 lines of TypeScript, JavaScript and JSX from Recompose higher-order components (HOCs) to React Hooks and significantly reducing our reliance on third-party libraries.",
+        "Led a team of 4 developers and 1 QA: defined frontend coding standards, reviewed code and worked with product and backend teams to plan the roadmap.",
+        "Onboarded and mentored 2 new engineers, helping them get up to speed with the codebase and team standards."
+      ],
+      "metrics": [
+        {
+          "label": "Lines of code migrated to Hooks",
+          "value": "~62,000"
+        },
+        {
+          "label": "Team led",
+          "value": "4 developers + 1 QA"
+        },
+        {
+          "label": "Engineers mentored",
+          "value": "2"
+        }
+      ],
+      "techStack": [
+        "React",
+        "Hooks",
+        "Redux",
+        "TypeScript",
+        "JavaScript",
+        "HTML5",
+        "Stylus",
+        "WebSockets",
+        "Webpack",
+        "Git",
+        "GitHub",
+        "Jira",
+        "Jenkins",
+        "Imgix"
+      ]
+    },
+    {
+      "id": "gig",
+      "name": "GiG - Gaming Innovation Group",
+      "position": "Frontend Engineer",
+      "url": null,
+      "industry": "iGaming",
+      "description": "Platform provider and casino operator (B2B & B2C)",
+      "products": ["thrills.com", "dunder.com"],
+      "location": "Marbella, Spain",
+      "workMode": "onsite",
+      "startDate": "2017-09",
+      "endDate": "2021-02",
+      "current": false,
+      "highlights": [
+        "Worked across several product teams, broadening JavaScript expertise across Angular, Vue and React.",
+        "Implemented real-time gamification features (rewards and competitions) for a casino platform using TypeScript, Angular and NgRx, with live updates delivered over WebSockets.",
+        "Proposed and architected the company's first Pay N Play casino from scratch with Vue and Vuex, enabling instant registration and deposits via Trustly and BankID, and launching it in the Swedish and Finnish markets within a tight 4-month deadline.",
+        "Enhanced and delivered a B2B casino platform built on React, Recompose and Redux, while supporting team growth from 5 to 9 developers."
+      ],
+      "metrics": [
+        {
+          "label": "Pay N Play casino delivered in",
+          "value": "4 months"
+        },
+        {
+          "label": "Markets launched",
+          "value": "Sweden, Finland"
+        },
+        {
+          "label": "Team growth",
+          "value": "5 → 9 developers"
+        }
+      ],
+      "techStack": [
+        "React",
+        "Redux",
+        "Recompose",
+        "Jest",
+        "Vue",
+        "Vuex",
+        "Angular",
+        "TypeScript",
+        "JavaScript",
+        "NgRx",
+        "HTML5",
+        "Pug",
+        "Stylus",
+        "WebSockets",
+        "Webpack",
+        "Git",
+        "GitHub",
+        "Jira",
+        "Imgix"
+      ]
+    },
+    {
+      "id": "pixelnebula",
+      "name": "Pixelnebula",
+      "position": "Frontend Engineer",
+      "url": null,
+      "industry": "Digital signage",
+      "description": "SaaS platform for managing content on screens (startup)",
+      "products": [],
+      "location": "Thatcham, United Kingdom",
+      "workMode": "onsite",
+      "startDate": "2017-01",
+      "endDate": "2017-09",
+      "current": false,
+      "highlights": [
+        "Implemented field-level content internationalisation, allowing screens in different markets to display different content per field rather than a single translated version of the page.",
+        "Migrated the build pipeline from Gulp to Webpack, allowing AngularJS and Angular to coexist during a gradual framework transition.",
+        "Delivered high-impact features in an agile startup environment, sharpening UX and design instincts alongside core development skills."
+      ],
+      "metrics": [],
+      "techStack": [
+        "Angular",
+        "TypeScript",
+        "Webpack",
+        "AngularJS",
+        "JavaScript",
+        "HTML5",
+        "Stylus",
+        "RESTful APIs",
+        "Git",
+        "GitHub"
+      ]
+    },
+    {
+      "id": "heg",
+      "name": "HEG",
+      "position": "Frontend Engineer",
+      "url": null,
+      "industry": "Web hosting",
+      "description": "Hosting and domains group (internal platform)",
+      "products": ["123-reg", "Heart Internet", "DomainFactory"],
+      "location": "Woking, United Kingdom",
+      "workMode": "onsite",
+      "startDate": "2015-10",
+      "endDate": "2017-01",
+      "current": false,
+      "highlights": [
+        "Following HEG's acquisition of Sign-up Technologies, designed and developed the Centralised Control Panel: a reusable, themeable, mobile-first SPA.",
+        "Enabled management of WordPress hosting and Office 365 for Business accounts across the group's brands, including 123-reg, Heart Internet and DomainFactory, gradually replacing per-brand tooling."
+      ],
+      "metrics": [],
+      "techStack": ["Angular", "TypeScript", "RxJS", "Git", "HTML5", "Less/CSS", "Node.js"]
+    },
+    {
+      "id": "sign-up-technologies",
+      "name": "Sign-up Technologies Ltd",
+      "position": "Interaction Engineer (Frontend)",
+      "url": null,
+      "industry": "MarTech",
+      "description": "Email marketing SaaS (Sign-up.to)",
+      "products": ["Sign-up.to"],
+      "location": "Woking, United Kingdom",
+      "workMode": "onsite",
+      "startDate": "2015-02",
+      "endDate": "2015-10",
+      "current": false,
+      "highlights": [
+        "Built the Email Editor, the core WYSIWYG web app of the Sign-up.to marketing platform, letting customers design responsive email campaigns with live multi-device previews.",
+        "Optimised rendering across major email clients (Outlook, Gmail, Thunderbird), handling their engine differences.",
+        "Conducted usability testing with 5 users ahead of the launch of the new email design platform, using the findings to refine the editor before release.",
+        "Contributed across the full product lifecycle: competitor analysis, RESTful API design, wireframing, development and bug fixing."
+      ],
+      "metrics": [
+        {
+          "label": "Usability test participants",
+          "value": "5"
+        }
+      ],
+      "techStack": [
+        "JavaScript",
+        "Backbone",
+        "jQuery",
+        "Underscore",
+        "Handlebars",
+        "RESTful APIs",
+        "Git",
+        "GitHub",
+        "Jira"
+      ]
+    },
+    {
+      "id": "us-library",
+      "name": "University of Seville Library",
+      "position": "Full Stack Developer",
+      "url": null,
+      "industry": "Higher education",
+      "description": "Public sector (internal web applications)",
+      "products": [],
+      "location": "Sevilla, Spain",
+      "workMode": "onsite",
+      "startDate": "2013-01",
+      "endDate": "2014-01",
+      "current": false,
+      "highlights": [
+        "As sole developer, maintained and upgraded an existing web application and built a new one from scratch, including on-the-fly PDF generation.",
+        "Administered MySQL and SQLite databases and wrote Bash scripts on Ubuntu Linux to automate system updates and restore faulty machines to a clean state across all of the university's campuses.",
+        "Handled network administration and IT support for the library."
+      ],
+      "metrics": [],
+      "techStack": [
+        "JavaScript",
+        "jQuery",
+        "PHP",
+        "HTML5",
+        "CSS",
+        "MySQL",
+        "SQLite",
+        "Bash",
+        "Linux"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Universidad de Sevilla",
+      "url": "https://www.us.es",
+      "area": "Software Engineering",
+      "studyType": "BSc",
+      "startDate": "2010-09",
+      "endDate": "2014-07"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Languages & frameworks",
+      "keywords": [
+        "JavaScript",
+        "TypeScript",
+        "React",
+        "Svelte / SvelteKit",
+        "Vue",
+        "Angular",
+        "HTML5",
+        "CSS3"
+      ]
+    },
+    {
+      "name": "Architecture",
+      "keywords": [
+        "Micro-frontends",
+        "Event-driven architecture",
+        "Server-side rendering (SSR)",
+        "Design systems",
+        "Backend for Frontend (BFF)",
+        "Edge computing",
+        "Caching",
+        "Performance optimisation",
+        "Core Web Vitals"
+      ]
+    },
+    {
+      "name": "State & communication",
+      "keywords": ["Redux", "Vuex", "RxJS", "NgRx", "WebSockets", "RESTful APIs"]
+    },
+    {
+      "name": "Styling",
+      "keywords": ["Tailwind", "Sass/SCSS", "Stylus"]
+    },
+    {
+      "name": "Tooling & testing",
+      "keywords": [
+        "Vite",
+        "Webpack",
+        "Vitest",
+        "Jest",
+        "CI/CD (Jenkins)",
+        "Git",
+        "GitHub",
+        "Sentry"
+      ]
+    },
+    {
+      "name": "AI-assisted development",
+      "keywords": ["Claude Code", "GitHub Copilot"]
+    },
+    {
+      "name": "Practices",
+      "keywords": [
+        "Agile (Scrum, Kanban)",
+        "Design patterns",
+        "SOLID",
+        "Code review",
+        "Mentoring",
+        "Usability testing"
+      ]
+    }
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "fluency": "Professional proficiency"
+    },
+    {
+      "language": "Spanish",
+      "fluency": "Native"
+    }
+  ],
+  "meta": {
+    "version": "1.0.0",
+    "lastModified": "2026-11-25",
+    "source": "2026-11-11-Rivero-EN.pdf",
+    "notes": "Follows the JSON Resume v1.0.0 schema. Extra fields per work item (id, industry, products, workMode, current, metrics, techStack) are extensions; JSON Resume themes ignore them."
+  }
+}

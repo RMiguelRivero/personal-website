@@ -1,0 +1,90 @@
+---
+import Analytics from '@vercel/analytics/astro';
+import SpeedInsights from '@vercel/speed-insights/astro';
+import { getAbsoluteLocaleUrl } from 'astro:i18n';
+import {
+  getLang,
+  useTranslations,
+  languages,
+  localeTags,
+  defaultLang,
+  type Lang,
+} from '../i18n/ui';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+  jsonLd?: Record<string, unknown>;
+}
+
+const { title, description, image, jsonLd } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
+  code,
+  href: getAbsoluteLocaleUrl(code),
+}));
+---
+
+<!doctype html>
+<html lang={localeTags[lang].bcp47}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {alternates.map(({ code, href }) => <link rel="alternate" hreflang={localeTags[code].bcp47} href={href} />)}
+    <link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl(defaultLang)} />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#08080b" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={localeTags[lang].og} />
+    {alternates.filter((a) => a.code !== lang).map(({ code }) => <meta property="og:locale:alternate" content={localeTags[code].og} />)}
+    {image && <meta property="og:image" content={image} />}
+    {/* "summary" is the card for small square images such as an avatar. */}
+    <meta name="twitter:card" content="summary" />
+
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+
+    <!-- Always set data-theme before first paint (no flash): the saved choice, else the system preference -->
+    <script is:inline>
+      {
+        let stored;
+        try { stored = localStorage.getItem('theme'); } catch {}
+        document.documentElement.dataset.theme =
+          stored === 'light' || stored === 'dark'
+            ? stored
+            : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+    </script>
+    <style is:global>
+      :root[data-theme='light'] { color-scheme: light; }
+      :root[data-theme='dark'] { color-scheme: dark; }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{t('skip')}</a>
+    <div class="scroll-progress" aria-hidden="true"></div>
+    <slot name="header" />
+    <main id="main">
+      <slot />
+    </main>
+    <slot name="footer" />
+
+    <!-- Vercel Web Analytics + Speed Insights (free on Hobby; enable both in the project dashboard) -->
+    <Analytics />
+    <SpeedInsights />
+  </body>
+</html>

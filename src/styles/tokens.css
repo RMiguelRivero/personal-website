@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Design tokens — light/dark via light-dark() + color-scheme
+   ========================================================================== */
+:root {
+  color-scheme: light dark;
+
+  /* Typography */
+  /* System fonts only: nothing to download, so no loading delay or layout shift. */
+  --font-sans: "Helvetica Neue", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: var(--font-sans);
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: clamp(1.125rem, 1rem + 0.4vw, 1.25rem);
+  --fs-xl: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  --fs-display: clamp(2.75rem, 1.6rem + 5.5vw, 6rem);
+  --lh-tight: 1.05;
+  --lh-body: 1.6;
+  --tracking-tight: -0.035em;
+  --tracking-wide: 0.14em;
+
+  /* Spacing (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-section: clamp(5rem, 3rem + 8vw, 10rem);
+
+  /* Layout */
+  --container: 72rem;
+  --gutter: clamp(1rem, 0.5rem + 3vw, 2.5rem);
+  --radius-sm: 0.5rem;
+  --radius: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-full: 999px;
+
+  /* Color */
+  --color-dark: oklch(0.321 0 89.9);
+  --color-teal: oklch(0.546 0.077 252.4);
+  --color-green: oklch(0.574 0.142 154.8);
+  --color-yellow: oklch(0.808 0.17 75.7);
+  --color-red: oklch(0.606 0.235 30.4);
+  --color-purple: oklch(0.44 0.16 303.4);
+
+  --bg: light-dark(#fafafa, #08080b);
+  --bg-elev: light-dark(rgb(255 255 255 / 0.72), rgb(22 22 28 / 0.55));
+  /* Light text matches the printed CV (#333) with neutral greys around it */
+  --fg: light-dark(var(--color-dark), #f5f5f7);
+  --fg-muted: light-dark(#5e5e5e, #9a9aa6);
+  --fg-subtle: light-dark(#8c8c8c, #6b6b76);
+  --border: light-dark(rgb(51 51 51 / 0.1), rgb(255 255 255 / 0.08));
+  --border-strong: light-dark(rgb(51 51 51 / 0.2), rgb(255 255 255 / 0.16));
+  --highlight: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.06));
+  /* Steel blue, hue 212° in both themes. Contrast on --bg: light 4.7:1 (WCAG AA), dark 8.4:1 (AAA) */
+  --accent: var(--tint-blue);
+  --accent-soft: light-dark(rgb(79 115 156 / 0.1), rgb(137 171 210 / 0.12));
+  --success: light-dark(#047857, #6ee7b7);
+  --danger: light-dark(#b91c1c, #fca5a5);
+
+  --shadow:
+    0 1px 0 var(--highlight) inset, 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+  --blur: saturate(160%) blur(16px);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 240ms;
+
+  /* Dark theme versions are computed from the light palette colour: same hue, lightness
+     raised by a per-colour offset, chroma reduced by 10%. Offsets are tuned so each reaches
+     7:1 contrast on the dark background. */
+  --tint-blue: light-dark(
+    var(--color-teal),
+    oklch(from var(--color-teal) calc(l + 0.14) calc(c * 0.9) h)
+  );
+  --tint-green: light-dark(
+    var(--color-green),
+    oklch(from var(--color-green) calc(l + 0.095) calc(c * 0.9) h)
+  );
+  --tint-yellow: var(--color-yellow);
+  --tint-red: light-dark(
+    var(--color-red),
+    oklch(from var(--color-red) calc(l + 0.135) calc(c * 0.9) h)
+  );
+  --tint-purple: light-dark(
+    var(--color-purple),
+    oklch(from var(--color-purple) calc(l + 0.26) calc(c * 0.9) h)
+  );
+}
+
+/* Each section has its own colour. It replaces --accent inside the section, so the heading
+   letters, dashes, badges and card highlights all follow it. */
+#experience {
+  --accent: var(--tint-blue);
+}
+#education {
+  --accent: var(--tint-green);
+}
+#skills {
+  --accent: var(--tint-yellow);
+}
+#languages {
+  --accent: var(--tint-red);
+}
+#contact {
+  --accent: var(--tint-purple);
+}
+
+#experience,
+#education,
+#skills,
+#languages,
+#contact {
+  --accent-soft: color-mix(in oklch, var(--accent) 12%, transparent);
+}

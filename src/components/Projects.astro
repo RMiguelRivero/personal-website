@@ -1,0 +1,84 @@
+---
+import type { Project } from '../lib/resume';
+import { dateRange } from '../lib/resume';
+import { iconSvg } from '../lib/icons';
+import Section from './Section.astro';
+import { getLang, useTranslations } from '../i18n/ui';
+
+interface Props {
+  items: Project[];
+}
+const { items } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+---
+
+<Section id="projects" title={t('section.projects')}>
+  <ul class="grid">
+    {items.map((p) => (
+      <li class="card" data-reveal>
+        <article>
+          <header>
+            <p class="meta">{[p.type, dateRange(p.startDate, p.endDate, lang)].filter(Boolean).join(' · ')}</p>
+            <h3>
+              {p.url ? (
+                <a href={p.url} rel="noopener" target="_blank" class="stretched">{p.name} <span aria-hidden="true">↗</span></a>
+              ) : p.name}
+            </h3>
+          </header>
+          {p.description && <p class="desc">{p.description}</p>}
+          {p.highlights?.length ? (
+            <ul class="highlights">{p.highlights.map((h) => <li>{h}</li>)}</ul>
+          ) : null}
+          {p.keywords?.length ? (
+            <ul class="chip-list" aria-label={t('projects.tech')}>
+              {p.keywords.map((k) => (
+                <li class="chip"><Fragment set:html={iconSvg(k)} />{k}</li>
+              ))}
+            </ul>
+          ) : null}
+        </article>
+      </li>
+    ))}
+  </ul>
+</Section>
+
+<style>
+  .grid {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    list-style: none;
+  }
+
+  article { display: grid; gap: var(--space-4); height: 100%; align-content: start; }
+
+  .meta {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--fg-subtle);
+    text-transform: capitalize;
+    margin-bottom: var(--space-2);
+  }
+
+  h3 {
+    font-size: var(--fs-lg);
+    & a { text-decoration: none; }
+  }
+
+  /* Whole card clickable */
+  .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+
+  .desc { color: var(--fg-muted); }
+
+  .highlights {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    list-style: none;
+    font-size: var(--fs-sm);
+    & li::before { content: "✦ "; color: var(--accent); }
+  }
+
+  .chip-list { margin-top: auto; }
+</style>

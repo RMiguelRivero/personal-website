@@ -1,0 +1,36 @@
+---
+import { getLang, useTranslations } from '../i18n/ui';
+interface Props {
+  name?: string;
+  lastModified?: string;
+}
+const { name, lastModified } = Astro.props;
+const year = new Date().getFullYear();
+const t = useTranslations(getLang(Astro.currentLocale));
+---
+
+<footer class="site-footer">
+  <div class="container inner">
+    <p>© {year} {name}</p>
+    <p>
+      {t('footer.built')}
+      {lastModified && <> · {t('footer.updated')} <time datetime={lastModified}>{lastModified.slice(0, 10)}</time></>}
+    </p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: var(--space-section);
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-sm);
+    color: var(--fg-subtle);
+  }
+  .inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-8);
+  }
+</style>

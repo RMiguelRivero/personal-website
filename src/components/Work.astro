@@ -1,0 +1,122 @@
+---
+import type { Work } from '../lib/resume';
+import { dateRange } from '../lib/resume';
+import Section from './Section.astro';
+import { getLang, useTranslations } from '../i18n/ui';
+
+interface Props {
+  items: Work[];
+}
+const { items } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+
+/** "iGaming · casumo.com · Online casino operator (B2C)", as in the CV. Only site-like products not already named in the description are shown. */
+const metaLine = (job: Work) => {
+  const sites = (job.products ?? []).filter(
+    (p) => /\.[a-z]{2,}$/i.test(p) && !job.description?.includes(p),
+  );
+  return [job.industry, sites.join(' & '), job.description].filter(Boolean).join(' · ');
+};
+---
+
+<Section id="experience" title={t('section.experience')}>
+  <ol class="timeline">
+    {items.map((job) => (
+      <li class="card" data-reveal>
+        <article itemscope itemtype="https://schema.org/OrganizationRole">
+          <header class="head">
+            <h3 class="role" itemprop="roleName">{job.position}</h3>
+            <p class="company">
+              {job.name}
+            </p>
+            {metaLine(job) && <p class="industry">{metaLine(job)}</p>}
+            <p class="dates">
+              <time datetime={job.startDate}>{dateRange(job.startDate, job.endDate, lang)}</time>
+            </p>
+            {job.location && <p class="place">{job.location}</p>}
+          </header>
+          {job.summary && <p class="summary">{job.summary}</p>}
+          {job.highlights?.length ? (
+            <ul class="highlights">{job.highlights.map((h) => <li>{h}</li>)}</ul>
+          ) : null}
+        </article>
+      </li>
+    ))}
+  </ol>
+</Section>
+
+<style>
+  .timeline { display: grid; gap: var(--space-4); list-style: none; }
+
+  /* Two columns, as in the CV: role/company, industry, then dates/location. */
+  .head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: var(--space-6);
+    row-gap: var(--space-1);
+    align-items: baseline;
+    margin-bottom: var(--space-4);
+  }
+
+  .role,
+  .company {
+    grid-row: 1;
+    font-size: var(--fs-lg);
+    line-height: var(--lh-tight);
+  }
+  .role { grid-column: 1; }
+  .company { grid-column: 2; font-weight: 600; text-align: end; }
+  .industry {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-tight);
+    color: var(--fg-muted);
+    text-align: end;
+  }
+  .dates {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: var(--space-1);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-tight);
+    color: var(--fg-subtle);
+    white-space: nowrap;
+  }
+  .place {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: var(--space-1);
+    font-size: var(--fs-sm);
+    line-height: var(--lh-tight);
+    color: var(--fg-subtle);
+    text-align: end;
+  }
+
+  .summary { color: var(--fg-muted); max-width: 60ch; }
+
+  .highlights {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+    list-style: none;
+
+    & li {
+      position: relative;
+      padding-inline-start: var(--space-6);
+      text-align: justify;
+      hyphens: auto;
+
+      &::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.75em;
+        width: 0.75rem;
+        height: 1px;
+        background: var(--accent);
+      }
+    }
+  }
+</style>

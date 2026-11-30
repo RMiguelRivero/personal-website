@@ -1,0 +1,23 @@
+---
+interface Props {
+  id: string;
+  title: string;
+}
+const { id, title } = Astro.props;
+// The first three letters take the accent colour, as the "Exp" in the CV.
+const lead = title.slice(0, 3);
+const rest = title.slice(3);
+---
+
+<section id={id} class="section" aria-labelledby={`${id}-title`}>
+  <div class="container">
+    <header data-reveal>
+      <h2 id={`${id}-title`} class="section-title"><span class="lead">{lead}</span>{rest}</h2>
+    </header>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .lead { color: var(--accent); }
+</style>

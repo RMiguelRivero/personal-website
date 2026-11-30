@@ -1,0 +1,47 @@
+---
+import type { Certificate } from '../lib/resume';
+import { formatDate } from '../lib/resume';
+import Section from './Section.astro';
+import { getLang, useTranslations } from '../i18n/ui';
+
+interface Props {
+  items: Certificate[];
+}
+const { items } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+---
+
+<Section id="certificates" title={t('section.certificates')}>
+  <ul class="certs">
+    {items.map((c) => (
+      <li data-reveal>
+        <div>
+          <h3>{c.url ? <a href={c.url} rel="noopener" target="_blank">{c.name}</a> : c.name}</h3>
+          <p>{c.issuer}</p>
+        </div>
+        {c.date && <time datetime={c.date}>{formatDate(c.date, lang)}</time>}
+      </li>
+    ))}
+  </ul>
+</Section>
+
+<style>
+  .certs {
+    list-style: none;
+    border-top: 1px solid var(--border);
+
+    & li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-2) var(--space-6);
+      padding-block: var(--space-6);
+      border-bottom: 1px solid var(--border);
+    }
+  }
+  h3 { font-size: var(--fs-base); font-weight: 500; letter-spacing: -0.01em; }
+  p { color: var(--fg-muted); font-size: var(--fs-sm); }
+  time { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-subtle); }
+</style>

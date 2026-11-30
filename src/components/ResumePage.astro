@@ -1,0 +1,72 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from './Header.astro';
+import Hero from './Hero.astro';
+import Work from './Work.astro';
+import Projects from './Projects.astro';
+import Education from './Education.astro';
+import Skills from './Skills.astro';
+import Languages from './Languages.astro';
+import Certificates from './Certificates.astro';
+import Contact from './Contact.astro';
+import Footer from './Footer.astro';
+import { getResume, hasItems } from '../lib/resume';
+import { getLang, useTranslations } from '../i18n/ui';
+
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const resume = getResume(lang);
+
+const { basics = {}, work, projects, education, skills, languages, certificates, meta } = resume;
+
+const nav = [
+  hasItems(work) && { href: '#experience', label: t('nav.experience') },
+  hasItems(projects) && { href: '#projects', label: t('nav.projects') },
+  hasItems(education) && { href: '#education', label: t('nav.education') },
+  hasItems(skills) && { href: '#skills', label: t('nav.skills') },
+  hasItems(languages) && { href: '#languages', label: t('nav.languages') },
+  { href: '#contact', label: t('nav.contact') },
+].filter(Boolean) as { href: string; label: string }[];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  inLanguage: lang,
+  name: basics.name,
+  jobTitle: basics.label,
+  description: basics.summary,
+  url: basics.url,
+  image: basics.image || undefined,
+  address: basics.location && {
+    '@type': 'PostalAddress',
+    addressLocality: basics.location.city,
+    addressRegion: basics.location.region,
+    addressCountry: basics.location.countryCode,
+  },
+  sameAs: basics.profiles?.map((p) => p.url).filter(Boolean),
+  knowsAbout: skills?.flatMap((s) => s.keywords ?? []),
+};
+
+// Rendered on demand (SSR) and cached at Vercel's CDN via ISR (see astro.config.mjs).
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+---
+
+<Layout
+  title={`${basics.name}${basics.label ? ` — ${basics.label}` : ''}`}
+  description={basics.summary ?? ''}
+  image={basics.image}
+  jsonLd={jsonLd}
+>
+  <Header slot="header" name={basics.name} links={nav} />
+
+  <Hero basics={basics} resume={resume} />
+  {hasItems(work) && <Work items={work} />}
+  {hasItems(projects) && <Projects items={projects} />}
+  {hasItems(education) && <Education items={education} />}
+  {hasItems(skills) && <Skills items={skills} />}
+  {hasItems(languages) && <Languages items={languages} />}
+  {hasItems(certificates) && <Certificates items={certificates} />}
+  <Contact email={basics.email} />
+
+  <Footer slot="footer" name={basics.name} lastModified={meta?.lastModified} />
+</Layout>

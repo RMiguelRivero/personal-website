@@ -1,0 +1,229 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import { getLang, useTranslations, languages, type Lang } from '../i18n/ui';
+
+interface Props {
+  name?: string;
+  links: { href: string; label: string }[];
+}
+const { name = '', links } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+const locales = Object.keys(languages) as Lang[];
+---
+
+<header class="site-header">
+  <div class="container nav">
+    <nav class="primary" aria-label={t('nav.label')}>
+      <a href="#top" class="brand" aria-label={`${name} — ${t('nav.top')}`}>
+        <img src="/avatar.png" alt="" width="36" height="36" decoding="async" />
+      </a>
+      <ul class="links">
+        {links.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}
+      </ul>
+    </nav>
+    <div class="tools">
+      <div class="lang-switch" role="group" aria-label={t('lang.switch')}>
+        {locales.map((code) => (
+          <a
+            href={getRelativeLocaleUrl(code)}
+            hreflang={code}
+            lang={code}
+            aria-current={code === lang ? 'true' : undefined}
+            title={languages[code]}
+          >{code.toUpperCase()}</a>
+        ))}
+      </div>
+      <button class="theme-toggle" type="button" aria-label={t('theme.toggle')} data-theme-toggle>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="sun">
+          <circle cx="12" cy="12" r="4" fill="currentColor" />
+          <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </g>
+        </svg>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="moon">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+{/* The only script in the header: flip the theme and remember it (CSS can't persist state).
+    Layout's head script always sets data-theme first, so this only flips it.
+    Icons, the pressed look and the current-section marker are all CSS. */}
+<script is:inline>
+  document.querySelector('[data-theme-toggle]').addEventListener('click', () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+  });
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    border-bottom: 1px solid transparent;
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    -webkit-backdrop-filter: var(--blur);
+    backdrop-filter: var(--blur);
+
+    /* Border fades in once the page has scrolled (scroll-driven) */
+    @supports (animation-timeline: scroll()) {
+      animation: header-border linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 120px;
+    }
+  }
+
+  @keyframes header-border {
+    to { border-bottom-color: var(--border); }
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    height: 4rem;
+
+    /* The whole nav is one marker group, so the brand link (#top) is the active marker while the
+       hero is showing and no section link is highlighted. Language links aren't fragments, so they're ignored. */
+    @supports (scroll-target-group: auto) {
+      scroll-target-group: auto;
+    }
+  }
+
+  .primary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    flex: 1;
+  }
+
+  .brand {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    aspect-ratio: 1;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    overflow: hidden;
+    text-decoration: none;
+
+    & img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .links {
+    display: flex;
+    gap: var(--space-6);
+    margin-inline-start: auto;
+    list-style: none;
+    font-size: var(--fs-sm);
+
+    & a {
+      position: relative;
+      color: var(--fg-muted);
+      text-decoration: none;
+      transition: color var(--dur);
+      &:hover { color: var(--fg); }
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: -0.4rem;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--tint, var(--accent));
+        scale: 0 1;
+        transition: scale var(--dur) var(--ease-out);
+      }
+    }
+
+    /* Current section, tracked by the browser (no script): full-contrast text with an underline in that
+       section's colour. Browsers without scroll-target-group simply don't highlight. */
+    @supports (scroll-target-group: auto) and selector(:target-current) {
+      & a:target-current {
+        color: var(--fg);
+        &::after { scale: 1 1; }
+      }
+    }
+
+    /* Same colours as the sections */
+    & a[href='#experience'] { --tint: var(--tint-blue); }
+    & a[href='#education'] { --tint: var(--tint-green); }
+    & a[href='#skills'] { --tint: var(--tint-yellow); }
+    & a[href='#languages'] { --tint: var(--tint-red); }
+    & a[href='#contact'] { --tint: var(--tint-purple); }
+
+    @media (width < 48rem) { display: none; }
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-inline-start: auto;
+
+    @media (width >= 48rem) { margin-inline-start: 0; }
+  }
+
+  .lang-switch {
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    background: var(--bg-elev);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+
+    & a {
+      padding: var(--space-1) var(--space-2);
+
+      /* Centre the capitals, not the line box: trim the text to cap height / baseline, then
+         pad so the link keeps exactly its original height (2 × padding + one line).
+         Other browsers keep the plain padding above. */
+      @supports (text-box: trim-both cap alphabetic) {
+        text-box: trim-both cap alphabetic;
+        padding-block: calc((2 * var(--space-1) + 1lh - 1cap) / 2);
+      }
+
+      border-radius: var(--radius-full);
+      color: var(--fg-muted);
+      text-decoration: none;
+      transition: color var(--dur), background var(--dur);
+
+      &:hover { color: var(--fg); }
+
+      &[aria-current='true'] {
+        background: var(--fg);
+        color: var(--bg);
+      }
+    }
+  }
+
+  .theme-toggle {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    background: var(--bg-elev);
+    color: var(--fg);
+    cursor: pointer;
+
+    /* Show the icon for the active scheme: light-dark() follows the system setting and the
+       data-theme override alike, so no script has to keep them in sync. */
+    & svg { grid-area: 1 / 1; transition: color var(--dur); }
+    & .sun { color: light-dark(var(--fg), transparent); }
+    & .moon { color: light-dark(transparent, var(--fg)); }
+  }
+</style>

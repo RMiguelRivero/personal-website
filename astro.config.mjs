@@ -1,0 +1,49 @@
+// @ts-check
+import { defineConfig, envField } from 'astro/config';
+import vercel from '@astrojs/vercel';
+
+// Node's `process` has no types in this project (no @types/node), so read it through an alias.
+/** @type {Record<string, string | undefined>} */
+const env = /** @type {any} */ (globalThis).process?.env ?? {};
+
+export default defineConfig({
+  // Vercel sets this on every build: the project's production domain, without "https://"
+  // (your shortest custom domain, else the vercel.app one). Not set locally, so `site` is
+  // undefined there and the canonical URL falls back to the request URL.
+  site: env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : undefined,
+  output: 'server',
+  i18n: {
+    locales: ['en', 'es'],
+    defaultLocale: 'en',
+    // English lives at "/", Spanish at "/es/"
+    routing: { prefixDefaultLocale: false },
+  },
+  adapter: vercel({
+    // Analytics + Speed Insights are mounted as components in Layout.astro
+    // (works on Hobby; enable both in the Vercel dashboard → Analytics / Speed Insights).
+    webAnalytics: { enabled: false },
+    // Hobby plan: keep functions short. The contact endpoint finishes in < 2s.
+    maxDuration: 10,
+    // Emit hashed static assets with immutable cache headers.
+    staticHeaders: true,
+    // Cache the SSR resume page at the CDN; revalidate on each deploy.
+    isr: { expiration: 60 * 60 * 24, exclude: [/^\/api\/.+/] },
+  }),
+  env: {
+    schema: {
+      RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      CONTACT_TO_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      CONTACT_FROM_EMAIL: envField.string({
+        context: 'server',
+        access: 'secret',
+        default: 'Personal Website <onboarding@resend.dev>',
+      }),
+    },
+    validateSecrets: false,
+  },
+  build: { inlineStylesheets: 'auto' },
+  prefetch: false,
+  security: { checkOrigin: true },
+});

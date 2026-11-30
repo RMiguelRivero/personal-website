@@ -1,0 +1,44 @@
+---
+import type { Education } from '../lib/resume';
+import { dateRange } from '../lib/resume';
+import Section from './Section.astro';
+import { getLang, useTranslations } from '../i18n/ui';
+
+interface Props {
+  items: Education[];
+}
+const { items } = Astro.props;
+const lang = getLang(Astro.currentLocale);
+const t = useTranslations(lang);
+---
+
+<Section id="education" title={t('section.education')}>
+  <ul class="list">
+    {items.map((e) => (
+      <li class="card" data-reveal>
+        <p class="dates">{dateRange(e.startDate, e.endDate, lang)}</p>
+        <h3>{[e.studyType, e.area].filter(Boolean).join(' · ')}</h3>
+        <p class="inst">
+          {e.url ? <a href={e.url} rel="noopener" target="_blank">{e.institution}</a> : e.institution}
+          {e.score && <span> · {e.score}</span>}
+        </p>
+        {e.courses?.length ? <p class="courses">{e.courses.join(' · ')}</p> : null}
+      </li>
+    ))}
+  </ul>
+</Section>
+
+<style>
+  .list {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    list-style: none;
+
+    & li { display: grid; gap: var(--space-2); }
+  }
+  h3 { font-size: var(--fs-lg); }
+  .dates { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-subtle); }
+  .inst { color: var(--fg-muted); }
+  .courses { font-size: var(--fs-sm); color: var(--fg-subtle); }
+</style>
