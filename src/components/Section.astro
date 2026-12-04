@@ -2,22 +2,34 @@
 interface Props {
   id: string;
   title: string;
+  /** Small mono caption on the right of the heading, e.g. "7 roles · 2013 → today" */
+  caption?: string;
 }
-const { id, title } = Astro.props;
-// The first three letters take the accent colour, as the "Exp" in the CV.
-const lead = title.slice(0, 3);
-const rest = title.slice(3);
+const { id, title, caption } = Astro.props;
+const hasCaption = Boolean(caption) || Astro.slots.has('caption');
 ---
 
 <section id={id} class="section" aria-labelledby={`${id}-title`}>
   <div class="container">
-    <header data-reveal>
-      <h2 id={`${id}-title`} class="section-title"><span class="lead">{lead}</span>{rest}</h2>
+    <header class="section-head" data-reveal>
+      <h2 id={`${id}-title`} class="section-title">{title}</h2>
+      {hasCaption && <p class="label caption"><slot name="caption">{caption}</slot></p>}
     </header>
     <slot />
   </div>
 </section>
 
 <style>
-  .lead { color: var(--accent); }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-6);
+    margin-bottom: var(--space-8);
+  }
+  .caption {
+    color: var(--fg-muted);
+    text-wrap: balance;
+  }
 </style>

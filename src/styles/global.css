@@ -1,6 +1,37 @@
 @import "./tokens.css";
 
 /* ==========================================================================
+   FOUNDATION API (bento redesign). Also documented in redesign.md.
+
+   Tiles
+     .tile              rounded 28px card: --tile bg, 1px border, 26px padding, flex column,
+                        space-between. Lifts on hover.
+     .tile--lime        lime fill, dark text, no border (--fg-muted is re-pointed to a dark tone inside)
+     .tile--pink        pink fill, dark text, no border
+     .label             mono 12px uppercase caption, --accent colour (dimmed dark on lime/pink tiles)
+     .muted             secondary text colour (follows the tile it sits in)
+     .chip-list > .chip pill chips on --chip (use <ul class="chip-list"><li class="chip">)
+     .btn               lime filled pill (inverts to a dark pill inside lime/pink tiles)
+     .gradient-text     lime -> fg gradient on text, slowly shifting (black -> olive in light)
+     .plus-icon         46px circle with a +; rotates 45deg when inside <details[open]>
+
+   Bento grid
+     .bento             6 columns (>= 64rem), 2 columns (>= 48rem), 1 column on phones; 16px gap;
+                        200px rows on desktop, auto elsewhere
+     .span-2 .span-3 .span-4 .span-6 .row-2   column / row spans, desktop (>= 64rem).
+                        On tablet span-3/4/6 take the full 2 columns, span-2 takes one.
+
+   Motion (all off under prefers-reduced-motion)
+     [data-enter]       fade/slide in on load. Stagger with style="--i:N" (45ms steps).
+                        The h1 slides only (no fade), so the name is visible at once.
+     [data-reveal]      fade/slide in on scroll (scroll-driven; "scale" variant)
+     [data-tilt]        tilts up to 4deg toward the cursor (fine pointers only; script in Layout)
+     Do not put data-enter and data-reveal on the same element: both use `animation`.
+   Tokens: see tokens.css (--bg --tile --chip --border --fg --fg-muted --accent --lime --pink
+   --on-lime --on-pink --font-mono --fs-giant --fs-section --radius-tile --bento-gap).
+   ========================================================================== */
+
+/* ==========================================================================
    Reset & base
    ========================================================================== */
 *,
@@ -32,24 +63,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-
-  /* Ambient gradient glow */
-  &::before {
-    content: "";
-    position: fixed;
-    inset: -20vh -10vw auto;
-    height: 80vh;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(40% 50% at 20% 20%, var(--accent-soft), transparent 70%),
-      radial-gradient(
-        35% 45% at 85% 10%,
-        light-dark(rgb(236 72 153 / 0.06), rgb(236 72 153 / 0.08)),
-        transparent 70%
-      );
-    filter: blur(40px);
-  }
+  overflow-x: clip;
 }
 
 h1,
@@ -59,7 +73,7 @@ h4 {
   margin: 0;
   line-height: var(--lh-tight);
   letter-spacing: var(--tracking-tight);
-  font-weight: 500;
+  font-weight: 700;
   text-wrap: balance;
 }
 
@@ -104,8 +118,8 @@ a {
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--lime);
+  color: var(--on-lime);
 }
 
 .visually-hidden {
@@ -124,8 +138,8 @@ a {
   z-index: 100;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-full);
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--lime);
+  color: var(--on-lime);
   translate: 0 -200%;
   &:focus {
     translate: 0 0;
@@ -142,88 +156,131 @@ a {
 
 .section {
   padding-block: var(--space-section) 0;
-
-  & > .container > header {
-    display: grid;
-    gap: var(--space-3);
-    margin-bottom: var(--space-12);
-  }
 }
 
+/* Big section heading (the layout around it lives in Section.astro) */
 .section-title {
-  font-weight: 900;
-  font-size: var(--fs-xl);
-  font-stretch: condensed;
+  font-weight: 800;
+  font-size: var(--fs-section);
+  letter-spacing: -0.05em;
+  line-height: 1;
 }
 
-/* Glass card with a 1px gradient border highlight */
-.card {
+.muted {
+  color: var(--fg-muted);
+}
+
+/* Mono caption: tile titles and section captions */
+.label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--accent);
+}
+
+/* ==========================================================================
+   Tiles
+   ========================================================================== */
+.tile {
   position: relative;
-  padding: clamp(var(--space-6), 4vw, var(--space-8));
-  border-radius: var(--radius-lg);
-  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--tile-pad);
+  border-radius: var(--radius-tile);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  background: var(--tile);
+  color: var(--fg);
+  overflow: hidden;
   transition:
+    translate var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
     border-color var(--dur) var(--ease-out),
-    translate var(--dur) var(--ease-out);
+    transform 300ms var(--ease-out);
 
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    -webkit-backdrop-filter: var(--blur);
-    backdrop-filter: var(--blur);
-  }
-
-  /* Gradient edge highlight via mask */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      140deg,
-      var(--border-strong),
-      transparent 40%,
-      transparent 60%,
-      var(--accent-soft)
-    );
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-    pointer-events: none;
-  }
-
-  @media (hover: hover) {
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     &:hover {
+      translate: 0 -4px;
+      box-shadow: var(--shadow-lift);
       border-color: var(--border-strong);
-      translate: 0 -2px;
     }
   }
 }
 
+.tile--lime,
+.tile--pink {
+  border-color: transparent;
+  --chip: rgb(12 12 12 / 0.13);
+
+  &:hover {
+    border-color: transparent;
+  }
+  & .label {
+    color: var(--fg-muted);
+  }
+  & .chip {
+    color: inherit;
+  }
+  & :focus-visible {
+    outline-color: currentColor;
+  }
+}
+
+.tile--lime {
+  background: var(--lime);
+  color: var(--on-lime);
+  --fg-muted: var(--on-lime-muted);
+  --border-strong: rgb(12 12 12 / 0.3);
+}
+
+.tile--pink {
+  background: var(--pink);
+  color: var(--on-pink);
+  --fg-muted: var(--on-pink-muted);
+  --border-strong: rgb(26 0 22 / 0.3);
+}
+
+/* Cursor tilt: the script in Layout.astro sets --tilt-x / --tilt-y on [data-tilt] elements */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-tilt] {
+    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 300ms var(--ease-out);
+    will-change: transform;
+  }
+  .tile[data-tilt] {
+    transition:
+      translate var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out),
+      transform 300ms var(--ease-out);
+  }
+}
+
+/* ==========================================================================
+   Chips, buttons
+   ========================================================================== */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  padding: 6px 13px;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: var(--bg-elev);
+  border: 0;
+  background: var(--chip);
   font-size: var(--fs-sm);
-  color: var(--fg-muted);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
   white-space: nowrap;
-  transition:
-    color var(--dur) var(--ease-out),
-    border-color var(--dur) var(--ease-out);
 
   & .icon {
     width: 1em;
     height: 1em;
-  }
-
-  &:hover {
-    color: var(--fg);
-    border-color: var(--border-strong);
   }
 }
 
@@ -235,29 +292,30 @@ a {
 }
 
 .btn {
-  --_bg: var(--fg);
-  --_fg: var(--bg);
+  --_bg: var(--lime);
+  --_fg: var(--on-lime);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem;
   padding: 0 var(--space-6);
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
   border-radius: var(--radius-full);
   background: var(--_bg);
   color: var(--_fg);
   font: inherit;
-  font-weight: 500;
+  font-weight: 700;
   text-decoration: none;
   cursor: pointer;
   transition:
-    opacity var(--dur) var(--ease-out),
+    filter var(--dur) var(--ease-out),
+    background var(--dur) var(--ease-out),
     translate var(--dur) var(--ease-out);
 
   &:hover {
     color: var(--_fg);
-    opacity: 0.88;
+    filter: brightness(0.92);
   }
   &:active {
     translate: 0 1px;
@@ -266,31 +324,123 @@ a {
     opacity: 0.5;
     cursor: progress;
   }
+}
 
-  &.btn-ghost {
-    --_bg: transparent;
-    --_fg: var(--fg);
-    border-color: var(--border-strong);
-    &:hover {
-      background: var(--bg-elev);
-      opacity: 1;
+/* Inside lime / pink tiles the primary button turns dark so it stays visible */
+.tile--lime .btn {
+  --_bg: #0c0c0c;
+  --_fg: var(--lime);
+}
+.tile--pink .btn {
+  --_bg: #0c0c0c;
+  --_fg: var(--pink);
+}
+
+/* + icon for <summary>. Rotates to an x when the parent <details> is open. */
+.plus-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background:
+    linear-gradient(currentColor, currentColor) center / 40% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 40% no-repeat;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: rotate var(--dur) var(--ease-out);
+  }
+}
+details[open] .plus-icon {
+  rotate: 45deg;
+}
+
+/* Gradient headline text, slowly shifting */
+.gradient-text {
+  background-image: linear-gradient(90deg, var(--grad-from), var(--grad-to) 60%, var(--grad-from));
+  background-size: 160% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  /* room for descenders: background-clip: text cuts at the line box */
+  padding-bottom: 0.08em;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: gradient-shift 12s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes gradient-shift {
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* ==========================================================================
+   Bento grid
+   ========================================================================== */
+.bento {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--bento-gap);
+
+  @media (width >= 48rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & > .span-3,
+    & > .span-4,
+    & > .span-6 {
+      grid-column: span 2;
+    }
+  }
+
+  @media (width >= 64rem) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: 200px;
+
+    & > .span-2 {
+      grid-column: span 2;
+    }
+    & > .span-3 {
+      grid-column: span 3;
+    }
+    & > .span-4 {
+      grid-column: span 4;
+    }
+    & > .span-6 {
+      grid-column: span 6;
+    }
+    & > .row-2 {
+      grid-row: span 2;
     }
   }
 }
 
 /* ==========================================================================
-   Scroll-driven animations (progressive enhancement)
-   Elements are fully visible by default; only browsers that support
-   animation-timeline get the entry effect, so nothing is ever stuck hidden.
+   Entry + scroll-driven animations (progressive enhancement)
+   Elements are fully visible by default. Fill mode is `backwards` (not `both`) so that once an
+   animation is over, hover lift and tilt are not pinned down by its end keyframe.
    ========================================================================== */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    translate: 0 2rem;
+  }
+}
+
+/* The h1 name: slide only, so it is never invisible on load (LCP) */
+@keyframes enter-slide {
+  from {
+    translate: 0 2rem;
+  }
+}
+
 @keyframes reveal-up {
   from {
     opacity: 0;
     translate: 0 2.5rem;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 
@@ -298,10 +448,6 @@ a {
   from {
     opacity: 0;
     scale: 0.85;
-  }
-  to {
-    opacity: 1;
-    scale: 1;
   }
 }
 
@@ -314,10 +460,24 @@ a {
   }
 }
 
+/* Load-in, staggered with --i */
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] {
+    animation: enter-up 800ms var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+
+  h1[data-enter] {
+    animation-name: enter-slide;
+  }
+}
+
+/* Scroll reveals: note cssMinify is off in astro.config.mjs because lightningcss merges
+   animation-timeline into the `animation` shorthand, which browsers reject. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     [data-reveal] {
-      animation: reveal-up linear both;
+      animation: reveal-up linear backwards;
       animation-timeline: view();
       animation-range: entry 0% cover 30%;
     }
@@ -331,10 +491,10 @@ a {
     .scroll-progress {
       position: fixed;
       inset: 0 0 auto;
-      height: 2px;
+      height: 3px;
       z-index: 60;
       transform-origin: 0 50%;
-      background: var(--accent);
+      background: var(--lime);
       animation: grow-x linear both;
       animation-timeline: scroll(root block);
     }
@@ -366,7 +526,7 @@ a {
     animation: none;
   }
 
-  /* The highlighted language (the dark EN / ES pill) slides to its new place */
+  /* The highlighted language (the filled EN / ES pill) slides to its new place */
   .lang-switch a[aria-current="true"] {
     view-transition-name: lang-active;
   }

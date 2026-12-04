@@ -1,36 +1,67 @@
 ---
-import { getLang, useTranslations } from '../i18n/ui';
+import { i18n } from '../i18n/ui';
 interface Props {
   name?: string;
-  lastModified?: string;
 }
-const { name, lastModified } = Astro.props;
+const { name } = Astro.props;
 const year = new Date().getFullYear();
-const t = useTranslations(getLang(Astro.currentLocale));
+const { t } = i18n(Astro.currentLocale);
+// Fixed phrase in both languages: "Built with Astro · Deployed on Vercel".
+const builtItems = t('footer.built').split(' · ');
 ---
 
 <footer class="site-footer">
   <div class="container inner">
     <p>© {year} {name}</p>
-    <p>
-      {t('footer.built')}
-      {lastModified && <> · {t('footer.updated')} <time datetime={lastModified}>{lastModified.slice(0, 10)}</time></>}
-    </p>
+    <ul class="meta">
+      {
+        builtItems.map((item, i) => (
+          <li>
+            {i > 0 && <span class="sep" aria-hidden="true">·</span>}
+            {item}
+          </li>
+        ))
+      }
+    </ul>
   </div>
 </footer>
 
 <style>
   .site-footer {
     margin-top: var(--space-section);
-    border-top: 1px solid var(--border);
     font-size: var(--fs-sm);
-    color: var(--fg-subtle);
+    color: var(--fg-muted);
   }
   .inner {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-2) var(--space-6);
-    padding-block: var(--space-8);
+    padding-block: var(--space-6) var(--space-12);
+  }
+  /*
+   * Items are never broken; the row wraps only between items. A separator
+   * is drawn in the column gap to the left of every item after the first.
+   * An item that starts a wrapped line would show its dot at the line start,
+   * so that dot is pushed fully outside the list and clipped by overflow.
+   */
+  .meta {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1em;
+    row-gap: var(--space-2);
+    overflow: hidden;
+  }
+  .meta li {
+    position: relative;
+    white-space: nowrap;
+  }
+  .sep {
+    position: absolute;
+    right: 100%;
+    margin-right: calc(0.5em - 0.15em);
   }
 </style>
