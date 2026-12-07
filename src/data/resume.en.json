@@ -26,6 +26,7 @@
       "id": "casumo-senior",
       "name": "Casumo",
       "position": "Senior Frontend Engineer",
+      "summary": "Leading the move from a monolith to microfrontends across up to 11 regulated markets, with SSR and an edge-cached BFF.",
       "url": "https://casumo.com",
       "industry": "iGaming",
       "description": "Online casino and sportsbook operator (B2C)",
@@ -101,6 +102,7 @@
       "id": "casumo-tech-lead",
       "name": "Casumo",
       "position": "Frontend Tech Lead",
+      "summary": "Led a team of 4 developers and 1 QA, moved the frontend onto Casumo's infrastructure and migrated ~62k lines to React Hooks.",
       "url": "https://casumo.com",
       "industry": "iGaming",
       "description": "Online casino operator (B2C), Casumo group",
@@ -151,6 +153,7 @@
       "id": "gig",
       "name": "GiG - Gaming Innovation Group",
       "position": "Frontend Engineer",
+      "summary": "Real-time gamification features, the company's first Pay N Play casino in Vue in 4 months, and a B2B casino platform in React.",
       "url": null,
       "industry": "iGaming",
       "description": "Platform provider and casino operator (B2B & B2C)",
@@ -206,6 +209,7 @@
       "id": "pixelnebula",
       "name": "Pixelnebula",
       "position": "Frontend Engineer",
+      "summary": "Per-field content localisation for digital signage, and a Gulp → Webpack move that let AngularJS and Angular run side by side.",
       "url": null,
       "industry": "Digital signage",
       "description": "SaaS platform for managing content on screens (startup)",
@@ -238,6 +242,7 @@
       "id": "heg",
       "name": "HEG",
       "position": "Frontend Engineer",
+      "summary": "Designed and built a themeable, mobile-first control panel shared by the group's hosting brands (123-reg, Heart Internet, DomainFactory).",
       "url": null,
       "industry": "Web hosting",
       "description": "Hosting and domains group (internal platform)",
@@ -258,6 +263,7 @@
       "id": "sign-up-technologies",
       "name": "Sign-up Technologies Ltd",
       "position": "Interaction Engineer (Frontend)",
+      "summary": "Built the WYSIWYG email editor at the core of Sign-up.to, with live multi-device previews.",
       "url": null,
       "industry": "MarTech",
       "description": "Email marketing SaaS (Sign-up.to)",
@@ -295,6 +301,7 @@
       "id": "us-library",
       "name": "University of Seville Library",
       "position": "Full Stack Developer",
+      "summary": "Sole developer for the library: web apps with on-the-fly PDF generation, databases and Bash automation across campuses.",
       "url": null,
       "industry": "Higher education",
       "description": "Public sector (internal web applications)",
@@ -348,20 +355,6 @@
       ]
     },
     {
-      "name": "Architecture",
-      "keywords": [
-        "Micro-frontends",
-        "Event-driven architecture",
-        "Server-side rendering (SSR)",
-        "Design systems",
-        "Backend for Frontend (BFF)",
-        "Edge computing",
-        "Caching",
-        "Performance optimisation",
-        "Core Web Vitals"
-      ]
-    },
-    {
       "name": "State & communication",
       "keywords": ["Redux", "Vuex", "RxJS", "NgRx", "WebSockets", "RESTful APIs"]
     },
@@ -396,6 +389,20 @@
         "Mentoring",
         "Usability testing"
       ]
+    },
+    {
+      "name": "Architecture",
+      "keywords": [
+        "Micro-frontends",
+        "Event-driven architecture",
+        "Server-side rendering (SSR)",
+        "Design systems",
+        "Backend for Frontend (BFF)",
+        "Edge computing",
+        "Caching",
+        "Performance optimisation",
+        "Core Web Vitals"
+      ]
     }
   ],
   "languages": [
@@ -408,10 +415,44 @@
       "fluency": "Native"
     }
   ],
+  "x-site": {
+    "headline": "I build frontend platforms where every millisecond, live update and market rule matters.",
+    "tagline": "12+ years · 9+ in iGaming · remote-first",
+    "now": "Microfrontend architecture, server-side rendering and edge caching for a regulated online casino and sportsbook.",
+    "focus": [
+      {
+        "title": "Architecture",
+        "detail": "Microfrontends · SSR · BFF"
+      },
+      {
+        "title": "Performance",
+        "detail": "Core Web Vitals · caching"
+      },
+      {
+        "title": "Leadership",
+        "detail": "Mentoring · code review"
+      }
+    ],
+    "ai": "Small steps, reviewed every time. Speed without quality debt.",
+    "location": "Working remotely",
+    "stack": [
+      "JavaScript",
+      "TypeScript",
+      "React",
+      "Svelte",
+      "Vue",
+      "Angular",
+      "SSR",
+      "Edge BFF",
+      "WebSockets",
+      "RESTful APIs",
+      "Design systems"
+    ]
+  },
   "meta": {
     "version": "1.0.0",
     "lastModified": "2026-11-25",
     "source": "2026-11-11-Rivero-EN.pdf",
-    "notes": "Follows the JSON Resume v1.0.0 schema. Extra fields per work item (id, industry, products, workMode, current, metrics, techStack) are extensions; JSON Resume themes ignore them."
+    "notes": "Follows the JSON Resume v1.0.0 schema. Extra fields per work item (id, industry, products, workMode, current, metrics, techStack) are extensions; JSON Resume themes ignore them. work[].summary is used for the one-line role summaries; x-site holds site-only copy for the home tiles (JSON Resume themes ignore it)."
   }
 }

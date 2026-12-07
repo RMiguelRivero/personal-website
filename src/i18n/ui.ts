@@ -16,25 +16,16 @@ const en = {
   skip: 'Skip to content',
   'nav.label': 'Primary',
   'nav.experience': 'Experience',
-  'nav.projects': 'Projects',
-  'nav.education': 'Education',
   'nav.skills': 'Skills',
-  'nav.languages': 'Languages',
   'nav.contact': 'Contact',
   'nav.top': 'back to top',
-  'theme.toggle': 'Toggle colour theme',
+  'nav.backToTop': 'Back to top',
+  'theme.dark': 'Dark',
   'lang.switch': 'Language',
 
-  'hero.basedIn': 'Based in',
-  'hero.cta': 'Get in touch',
   'section.experience': 'Experience',
-  'section.projects': 'Projects',
-  'section.education': 'Education',
   'section.skills': 'Skills',
-  'section.languages': 'Languages',
-  'section.certificates': 'Certificates',
   'section.contact': 'Contact',
-  'projects.tech': 'Technologies',
 
   'date.present': 'Present',
   'contact.lede':
@@ -58,7 +49,22 @@ const en = {
   'contact.hiddenField': 'Leave this field empty',
 
   'footer.built': 'Built with Astro · Deployed on Vercel',
-  'footer.updated': 'Updated',
+
+  'tile.about': 'About',
+  'tile.highlights': 'Recent highlights · {company}',
+  'tile.highlightsGeneric': 'Recent highlights',
+  'tile.stack': 'Stack',
+  'tile.companies': "Where I've worked",
+  'tile.companiesMeta': '{n} companies · {start} — today',
+  'tile.focus': 'What I do',
+  'tile.ai': 'Working with AI',
+  'tile.location': 'Based in Spain',
+  'tile.clockFallback': 'Madrid time',
+  'tile.degree': '{studyType} {area}',
+  'tile.education': 'Education',
+  'tile.languages': 'Languages',
+  'contact.cta': "Let's talk →",
+  'experience.caption': '{n} companies · {start} → today',
 } as const;
 
 export type UIKey = keyof typeof en;
@@ -67,25 +73,16 @@ const es: Record<UIKey, string> = {
   skip: 'Saltar al contenido',
   'nav.label': 'Principal',
   'nav.experience': 'Experiencia',
-  'nav.projects': 'Proyectos',
-  'nav.education': 'Formación',
   'nav.skills': 'Habilidades',
-  'nav.languages': 'Idiomas',
   'nav.contact': 'Contacto',
   'nav.top': 'volver arriba',
-  'theme.toggle': 'Cambiar tema de color',
+  'nav.backToTop': 'Volver arriba',
+  'theme.dark': 'Oscuro',
   'lang.switch': 'Idioma',
 
-  'hero.basedIn': 'Desde',
-  'hero.cta': 'Hablemos',
   'section.experience': 'Experiencia',
-  'section.projects': 'Proyectos',
-  'section.education': 'Formación',
   'section.skills': 'Habilidades',
-  'section.languages': 'Idiomas',
-  'section.certificates': 'Certificaciones',
   'section.contact': 'Contacto',
-  'projects.tech': 'Tecnologías',
 
   'date.present': 'Actualidad',
   'contact.lede':
@@ -109,7 +106,22 @@ const es: Record<UIKey, string> = {
   'contact.hiddenField': 'Deja este campo vacío',
 
   'footer.built': 'Hecho con Astro · Desplegado en Vercel',
-  'footer.updated': 'Actualizado',
+
+  'tile.about': 'Sobre mí',
+  'tile.highlights': 'Lo más destacado · {company}',
+  'tile.highlightsGeneric': 'Lo más destacado',
+  'tile.stack': 'Stack',
+  'tile.companies': 'Dónde he trabajado',
+  'tile.companiesMeta': '{n} empresas · {start} — hoy',
+  'tile.focus': 'Qué hago',
+  'tile.ai': 'Trabajando con IA',
+  'tile.location': 'Desde España',
+  'tile.clockFallback': 'Hora de Madrid',
+  'tile.degree': '{studyType} en {area}',
+  'tile.education': 'Formación',
+  'tile.languages': 'Idiomas',
+  'contact.cta': 'Hablemos →',
+  'experience.caption': '{n} empresas · {start} → hoy',
 };
 
 export const ui: Record<Lang, Record<UIKey, string>> = { en, es };
@@ -117,11 +129,22 @@ export const ui: Record<Lang, Record<UIKey, string>> = { en, es };
 export const isLang = (value: unknown): value is Lang =>
   typeof value === 'string' && value in languages;
 
-/** Resolve the current locale from Astro.currentLocale (falls back to default). */
-export const getLang = (current: string | undefined): Lang =>
-  isLang(current) ? current : defaultLang;
+/** Replace `{key}` tokens in a UI template with the given values. Unknown tokens are left as-is. */
+export const fill = (template: string, values: Record<string, string | number>): string =>
+  template.replace(/\{(\w+)\}/g, (token, key: string) =>
+    key in values ? String(values[key]) : token,
+  );
 
 export const useTranslations =
   (lang: Lang) =>
   (key: UIKey): string =>
     ui[lang][key] ?? ui[defaultLang][key];
+
+/** Resolve the current locale from Astro.currentLocale (falls back to default). */
+const getLang = (current: string | undefined): Lang => (isLang(current) ? current : defaultLang);
+
+/** One call per component: the resolved locale and its translator, from Astro.currentLocale. */
+export const i18n = (current: string | undefined) => {
+  const lang = getLang(current);
+  return { lang, t: useTranslations(lang) };
+};

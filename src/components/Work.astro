@@ -1,128 +1,271 @@
 ---
 import type { Work } from '../lib/resume';
-import { dateRange } from '../lib/resume';
+import { dateRange, distinctCompanies } from '../lib/resume';
 import Section from './Section.astro';
-import { getLang, useTranslations } from '../i18n/ui';
+import { fill, localeTags, i18n } from '../i18n/ui';
 
 interface Props {
   items: Work[];
 }
 const { items } = Astro.props;
-const lang = getLang(Astro.currentLocale);
-const t = useTranslations(lang);
+const { lang, t } = i18n(Astro.currentLocale);
+const locale = localeTags[lang].bcp47;
 
-/** "iGaming · casumo.com · Online casino operator (B2C)", as in the CV. Only site-like products not already named in the description are shown. */
-const metaLine = (job: Work) => {
-  const sites = (job.products ?? []).filter(
-    (p) => /\.[a-z]{2,}$/i.test(p) && !job.description?.includes(p),
-  );
-  return [job.industry, sites.join(' & '), job.description].filter(Boolean).join(' · ');
+/** Months since year 0, so "YYYY-MM" (or "YYYY-MM-DD") strings can be subtracted. */
+const monthIndex = (iso: string) => {
+  const [y, m = '1'] = iso.split('-');
+  return Number(y) * 12 + Number(m) - 1;
 };
+const now = new Date();
+const thisMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+
+type DurationFormatCtor = new (
+  locale: string,
+  options: { style: 'short' | 'long' },
+) => { format: (duration: { years?: number; months?: number }) => string };
+const DurationFormat = (Intl as unknown as { DurationFormat?: DurationFormatCtor }).DurationFormat;
+// Spanish short output is cryptic ("3 a y 3 m."), so Spanish uses the long style.
+const durationFormat = DurationFormat
+  ? new DurationFormat(locale, { style: lang === 'es' ? 'long' : 'short' })
+  : undefined;
+
+/** Fallback when Intl.DurationFormat is missing: "2 years 3 months" / "2 años 3 meses". */
+const unitText = (value: number, unit: 'year' | 'month') =>
+  new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+
+/** Whole months between start and end (today for a current role), as "3 yrs, 3 mths". */
+const duration = (job: Work): string => {
+  if (!job.startDate) return '';
+  const end = job.endDate ? monthIndex(job.endDate) : thisMonth;
+  const total = Math.max(0, end - monthIndex(job.startDate));
+  if (total === 0) return '';
+  const years = Math.floor(total / 12);
+  const months = total % 12;
+
+  if (durationFormat) {
+    const value: { years?: number; months?: number } = {};
+    if (years) value.years = years;
+    if (months) value.months = months;
+    return durationFormat.format(value);
+  }
+  return [years && unitText(years, 'year'), months && unitText(months, 'month')]
+    .filter(Boolean)
+    .join(' ');
+};
+
+const starts = items
+  .map((job) => job.startDate)
+  .filter((date): date is string => Boolean(date))
+  .sort();
+const firstYear = starts[0]?.slice(0, 4) ?? '';
+const caption = fill(t('experience.caption'), {
+  n: distinctCompanies(items).length,
+  start: firstYear,
+});
 ---
 
-<Section id="experience" title={t('section.experience')}>
-  <ol class="timeline">
-    {items.map((job) => (
-      <li class="card" data-reveal>
-        <article itemscope itemtype="https://schema.org/OrganizationRole">
-          <header class="head">
-            <h3 class="role" itemprop="roleName">{job.position}</h3>
-            <p class="company">
-              {job.name}
-            </p>
-            {metaLine(job) && <p class="industry">{metaLine(job)}</p>}
-            <p class="dates">
-              <time datetime={job.startDate}>{dateRange(job.startDate, job.endDate, lang)}</time>
-            </p>
-            {job.location && <p class="place">{job.location}</p>}
-          </header>
-          {job.summary && <p class="summary">{job.summary}</p>}
-          {job.highlights?.length ? (
-            <ul class="highlights">{job.highlights.map((h) => <li>{h}</li>)}</ul>
-          ) : null}
-        </article>
-      </li>
-    ))}
+<Section id="experience" title={t('section.experience')} caption={caption}>
+  <ol class="jobs">
+    {
+      items.map((job) => {
+        const current = job.current === true || !job.endDate;
+        const when = job.startDate ? dateRange(job.startDate, job.endDate, lang) : '';
+        const year = job.startDate?.slice(0, 4) ?? '';
+        const length = duration(job);
+        const highlights = job.highlights ?? [];
+
+        return (
+          <li class="job" data-reveal>
+            <div class="when">
+              <p class="year">
+                <time datetime={job.startDate}>{year}</time>
+                {current && <span aria-hidden="true"> →</span>}
+              </p>
+              {when && <p class="range">{when}</p>}
+              {length && <p class="length">{length}</p>}
+            </div>
+
+            <details
+              class:list={['tile', 'job-card', { 'tile--lime': current }]}
+              open={current}
+              itemscope
+              itemtype="https://schema.org/OrganizationRole"
+            >
+              <summary class="job-summary">
+                <div class="job-text">
+                  <h3 class="company">{job.name}</h3>
+                  <span class="role" itemprop="roleName">
+                    {job.position}
+                  </span>
+                  {job.summary && <span class="one-liner">{job.summary}</span>}
+                </div>
+                <span class="plus-icon" aria-hidden="true" />
+              </summary>
+
+              <div class="job-body">
+                {job.industry || job.location ? (
+                  <ul class="chip-list meta">
+                    {job.industry && <li class="chip">{job.industry}</li>}
+                    {job.location && <li class="chip">{job.location}</li>}
+                  </ul>
+                ) : null}
+                {highlights.length > 0 && (
+                  <ul class="highlights">
+                    {highlights.map((highlight) => (
+                      <li>{highlight}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </details>
+          </li>
+        );
+      })
+    }
   </ol>
 </Section>
 
 <style>
-  /* minmax(0, 1fr): the column can't grow to fit a nowrap date and push the cards past the screen */
-  .timeline { 
+  .jobs {
+    display: grid;
+    gap: var(--bento-gap);
+    list-style: none;
+  }
+
+  /* Phones: the date block sits above its card, not sticky */
+  .job {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
-    list-style: none;
   }
 
-  /* Two columns, as in the CV: role/company, industry, then dates/location. */
-  .head {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: var(--space-6);
-    row-gap: var(--space-1);
-    align-items: baseline;
-    margin-bottom: var(--space-4);
+  .when {
+    min-width: 0;
   }
-
-  .role,
-  .company {
-    grid-row: 1;
-    font-size: var(--fs-lg);
-    line-height: var(--lh-tight);
+  .year {
+    margin: 0;
+    font-size: 2.125rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
   }
-  .role { grid-column: 1; }
-  .company { grid-column: 2; font-weight: 600; text-align: end; }
-  .industry {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .range,
+  .length {
+    margin: var(--space-1) 0 0;
     font-size: var(--fs-sm);
-    line-height: var(--lh-tight);
+    line-height: 1.4;
     color: var(--fg-muted);
-    text-align: end;
-  }
-  .dates {
-    grid-column: 1;
-    grid-row: 3;
-    margin-top: var(--space-1);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-tight);
-    color: var(--fg-subtle);
-    white-space: nowrap;
-  }
-  .place {
-    grid-column: 2;
-    grid-row: 3;
-    margin-top: var(--space-1);
-    font-size: var(--fs-sm);
-    line-height: var(--lh-tight);
-    color: var(--fg-subtle);
-    text-align: end;
   }
 
-  .summary { color: var(--fg-muted); max-width: 60ch; }
+  @media (width >= 48rem) {
+    .job {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: var(--space-6);
+      align-items: start;
+    }
+    /* Date column stays in view while its card scrolls past */
+    .when {
+      position: sticky;
+      top: 6rem;
+      padding-top: 1.75rem;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .job {
+      grid-template-columns: 200px minmax(0, 1fr);
+    }
+  }
+
+  /* ----- Card ----- */
+  /* .tile is a flex column; a details element needs block layout */
+  .job-card {
+    display: block;
+  }
+
+  .job-summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-6);
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-sm);
+  }
+  .job-summary::-webkit-details-marker {
+    display: none;
+  }
+  .job-summary:focus-visible {
+    outline-offset: 6px;
+  }
+
+  .job-text {
+    display: block;
+    min-width: 0;
+  }
+
+  .company {
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+  }
+  .job-card[open] .company {
+    font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem);
+  }
+
+  .role {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .one-liner {
+    display: block;
+    max-width: 60ch;
+    margin-top: 0.375rem;
+    color: var(--fg-muted);
+    line-height: 1.5;
+  }
+  .job-card[open] .one-liner {
+    display: none;
+  }
+
+  .plus-icon {
+    margin-top: 0.25rem;
+  }
+
+  /* ----- Expanded content ----- */
+  .job-body {
+    margin-top: var(--space-6);
+  }
+
+  .meta {
+    margin-bottom: var(--space-6);
+  }
 
   .highlights {
     display: grid;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
     list-style: none;
-
-    & li {
-      position: relative;
-      padding-inline-start: var(--space-6);
-      text-align: justify;
-      hyphens: auto;
-
-      &::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 0.75em;
-        width: 0.75rem;
-        height: 1px;
-        background: var(--accent);
-      }
+  }
+  @media (width >= 64rem) {
+    .highlights {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-8);
     }
+  }
+
+  .highlights li {
+    position: relative;
+    padding-inline-start: 1.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .highlights li::before {
+    content: "→" / "";
+    position: absolute;
+    left: 0;
+    font-weight: 800;
   }
 </style>

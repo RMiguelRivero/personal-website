@@ -64,12 +64,6 @@ export interface Education {
   score?: string;
   courses?: string[];
 }
-export interface Certificate {
-  name?: string;
-  date?: string;
-  url?: string;
-  issuer?: string;
-}
 export interface Skill {
   name?: string;
   level?: string;
@@ -91,13 +85,23 @@ export interface Project {
   entity?: string;
   type?: string;
 }
+/** Site-only copy for the home tiles (`x-site` in the resume JSON). */
+export interface SiteCopy {
+  headline?: string;
+  tagline?: string;
+  now?: string;
+  focus?: { title: string; detail: string }[];
+  ai?: string;
+  location?: string;
+  stack?: string[];
+}
 export interface Resume {
   basics?: Basics;
+  'x-site'?: SiteCopy;
   work?: Work[];
   volunteer?: unknown[];
   education?: Education[];
   awards?: unknown[];
-  certificates?: Certificate[];
   publications?: unknown[];
   skills?: Skill[];
   languages?: Language[];
@@ -110,6 +114,8 @@ export interface Resume {
 const resumes: Record<Lang, Resume> = { en: en as Resume, es: es as Resume };
 
 export const getResume = (lang: Lang): Resume => resumes[lang] ?? resumes[defaultLang];
+
+export const getSiteCopy = (resume: Resume): SiteCopy | undefined => resume['x-site'];
 
 const formatters = new Map<Lang, Intl.DateTimeFormat>();
 const formatterFor = (lang: Lang) => {
@@ -143,3 +149,22 @@ export function dateRange(
 }
 
 export const hasItems = <T>(list?: T[]): list is T[] => Array.isArray(list) && list.length > 0;
+
+/** "GiG - Gaming Innovation Group" → "GiG", "Sign-up Technologies Ltd" → "Sign-up Technologies" */
+export const shortCompanyName = (name = '') => name.split(' - ')[0].replace(/ Ltd$/, '').trim();
+
+/**
+ * Distinct companies, oldest first, as shown in the "Where I've worked" tile and counted in the
+ * Experience caption. Casumo has two roles; it appears once, at its first start date.
+ */
+export const distinctCompanies = (work: Work[]): string[] => {
+  const chronological = work
+    .filter((w) => w.name && w.startDate)
+    .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
+  const names: string[] = [];
+  for (const w of chronological) {
+    const name = shortCompanyName(w.name);
+    if (!names.includes(name)) names.push(name);
+  }
+  return names;
+};

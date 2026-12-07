@@ -26,6 +26,7 @@
       "id": "casumo-senior",
       "name": "Casumo",
       "position": "Senior Frontend Engineer",
+      "summary": "Impulso la migración de un monolito a microfrontends en hasta 11 mercados regulados, con SSR y un BFF con caché en el edge.",
       "url": "https://casumo.com",
       "industry": "iGaming",
       "description": "Operador de casino online y apuestas deportivas (B2C)",
@@ -101,6 +102,7 @@
       "id": "casumo-tech-lead",
       "name": "Casumo",
       "position": "Frontend Tech Lead",
+      "summary": "Lideré un equipo de 4 desarrolladores y 1 QA, integré el frontend en la infraestructura de Casumo y migré unas 62.000 líneas a React Hooks.",
       "url": "https://casumo.com",
       "industry": "iGaming",
       "description": "dunder.com y kazoom.com (grupo Casumo) · Operador de casino online (B2C)",
@@ -151,6 +153,7 @@
       "id": "gig",
       "name": "GiG - Gaming Innovation Group",
       "position": "Frontend Engineer",
+      "summary": "Funcionalidades de gamificación en tiempo real, el primer casino Pay N Play de la empresa en Vue en 4 meses y una plataforma de casino B2B en React.",
       "url": null,
       "industry": "iGaming",
       "description": "dunder.com y thrills.com · Operador de casino online (B2C)",
@@ -206,6 +209,7 @@
       "id": "pixelnebula",
       "name": "Pixelnebula",
       "position": "Frontend Engineer",
+      "summary": "Localización de contenidos por campo para señalización digital y migración de Gulp a Webpack para que AngularJS y Angular convivieran.",
       "url": null,
       "industry": "Señalización digital",
       "description": "Plataforma SaaS de gestión de contenido en pantallas (startup)",
@@ -238,6 +242,7 @@
       "id": "heg",
       "name": "HEG",
       "position": "Frontend Engineer",
+      "summary": "Diseñé y desarrollé un panel de control personalizable y mobile-first, compartido por las marcas de hosting del grupo (123-reg, Heart Internet, DomainFactory).",
       "url": null,
       "industry": "Alojamiento Web",
       "description": "Grupo de hosting y dominios (plataforma interna)",
@@ -258,6 +263,7 @@
       "id": "sign-up-technologies",
       "name": "Sign-up Technologies Ltd",
       "position": "Interaction Engineer (Frontend)",
+      "summary": "Desarrollé el editor de emails WYSIWYG, núcleo de Sign-up.to, con vista previa en varios dispositivos en tiempo real.",
       "url": null,
       "industry": "MarTech",
       "description": "SaaS de email marketing (Sign-up.to)",
@@ -295,6 +301,7 @@
       "id": "us-library",
       "name": "University of Seville Library",
       "position": "Full Stack Developer",
+      "summary": "Único desarrollador de la biblioteca: aplicaciones web con generación de PDF al vuelo, bases de datos y automatización con Bash en todos los campus.",
       "url": null,
       "industry": "Educación superior",
       "description": "Sector público (aplicaciones web internas y administración de sistemas)",
@@ -327,8 +334,8 @@
     {
       "institution": "Universidad de Sevilla",
       "url": "https://www.us.es",
-      "area": "Software Engineering",
-      "studyType": "BSc",
+      "area": "Ingeniería del Software",
+      "studyType": "Grado",
       "startDate": "2010-09",
       "endDate": "2014-07"
     }
@@ -345,20 +352,6 @@
         "Angular",
         "HTML5",
         "CSS3"
-      ]
-    },
-    {
-      "name": "Arquitectura",
-      "keywords": [
-        "Micro-frontends",
-        "Event-driven architecture",
-        "Server-side rendering (SSR)",
-        "Design systems",
-        "Backend for Frontend (BFF)",
-        "Edge computing",
-        "Caching",
-        "Performance optimisation",
-        "Core Web Vitals"
       ]
     },
     {
@@ -396,22 +389,70 @@
         "Mentoring",
         "Usability testing"
       ]
+    },
+    {
+      "name": "Arquitectura",
+      "keywords": [
+        "Micro-frontends",
+        "Event-driven architecture",
+        "Server-side rendering (SSR)",
+        "Design systems",
+        "Backend for Frontend (BFF)",
+        "Edge computing",
+        "Caching",
+        "Performance optimisation",
+        "Core Web Vitals"
+      ]
     }
   ],
   "languages": [
     {
-      "language": "English",
+      "language": "Inglés",
       "fluency": "Profesional C2"
     },
     {
-      "language": "Spanish",
+      "language": "Español",
       "fluency": "Nativo"
     }
   ],
+  "x-site": {
+    "headline": "Construyo plataformas frontend donde cada milisegundo, cada actualización en tiempo real y cada norma de mercado importan.",
+    "tagline": "Más de 12 años · más de 9 en iGaming · en remoto",
+    "now": "Arquitectura de microfrontends, renderizado en servidor y caché en el edge para un casino online y casa de apuestas regulados.",
+    "focus": [
+      {
+        "title": "Arquitectura",
+        "detail": "Microfrontends · SSR · BFF"
+      },
+      {
+        "title": "Rendimiento",
+        "detail": "Core Web Vitals · caché"
+      },
+      {
+        "title": "Liderazgo",
+        "detail": "Mentorización · revisión de código"
+      }
+    ],
+    "ai": "Pasos pequeños, siempre revisados. Velocidad sin deuda de calidad.",
+    "location": "Trabajo en remoto",
+    "stack": [
+      "JavaScript",
+      "TypeScript",
+      "React",
+      "Svelte",
+      "Vue",
+      "Angular",
+      "SSR",
+      "Edge BFF",
+      "WebSockets",
+      "RESTful APIs",
+      "Design systems"
+    ]
+  },
   "meta": {
     "version": "1.0.0",
     "lastModified": "2026-11-25",
     "source": "2026-11-11-Rivero-EN.pdf",
-    "notes": "Follows the JSON Resume v1.0.0 schema. Extra fields per work item (id, industry, products, workMode, current, metrics, techStack) are extensions; JSON Resume themes ignore them."
+    "notes": "Follows the JSON Resume v1.0.0 schema. Extra fields per work item (id, industry, products, workMode, current, metrics, techStack) are extensions; JSON Resume themes ignore them. work[].summary is used for the one-line role summaries; x-site holds site-only copy for the home tiles (JSON Resume themes ignore it)."
   }
 }
