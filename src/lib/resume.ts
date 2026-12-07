@@ -73,27 +73,15 @@ export interface Language {
   language?: string;
   fluency?: string;
 }
-export interface Project {
-  name?: string;
-  description?: string;
-  highlights?: string[];
-  keywords?: string[];
-  startDate?: string;
-  endDate?: string;
-  url?: string;
-  roles?: string[];
-  entity?: string;
-  type?: string;
-}
 /** Site-only copy for the home tiles (`x-site` in the resume JSON). */
 export interface SiteCopy {
   headline?: string;
-  tagline?: string;
   now?: string;
   focus?: { title: string; detail: string }[];
   ai?: string;
-  location?: string;
   stack?: string[];
+  /** Years of experience shown next to the name */
+  facts?: { value: string; label: 'years' }[];
 }
 export interface Resume {
   basics?: Basics;
@@ -107,7 +95,6 @@ export interface Resume {
   languages?: Language[];
   interests?: unknown[];
   references?: unknown[];
-  projects?: Project[];
   meta?: { canonical?: string; version?: string; lastModified?: string };
 }
 
@@ -154,8 +141,7 @@ export const hasItems = <T>(list?: T[]): list is T[] => Array.isArray(list) && l
 export const shortCompanyName = (name = '') => name.split(' - ')[0].replace(/ Ltd$/, '').trim();
 
 /**
- * Distinct companies, oldest first, as shown in the "Where I've worked" tile and counted in the
- * Experience caption. Casumo has two roles; it appears once, at its first start date.
+ * Distinct companies, oldest first. Used for the Experience caption. Casumo has two roles; it appears once, at its first start date.
  */
 export const distinctCompanies = (work: Work[]): string[] => {
   const chronological = work

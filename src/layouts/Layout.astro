@@ -35,9 +35,8 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin />
-    {/* One theme-color, kept in step with data-theme by the inline script below (dark is the default) */}
-    <meta name="theme-color" content="#0c0c0c" id="theme-color" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#efeae0" />
+    <meta name="color-scheme" content="light" />
 
     <meta property="og:type" content="profile" />
     <meta property="og:title" content={title} />
@@ -50,76 +49,15 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
     <meta name="twitter:card" content="summary" />
 
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
-
-    <!-- Set data-theme before first paint (no flash): the saved choice, else dark (not the system setting).
-         window.setTheme is also used by the theme pill in Header.astro. -->
-    <script is:inline>
-      window.setTheme = (theme, persist) => {
-        document.documentElement.dataset.theme = theme;
-        document.getElementById('theme-color')?.setAttribute('content', theme === 'light' ? '#f2f0e8' : '#0c0c0c');
-        if (persist) { try { localStorage.setItem('theme', theme); } catch {} }
-      };
-      {
-        let stored;
-        try { stored = localStorage.getItem('theme'); } catch {}
-        window.setTheme(stored === 'light' ? 'light' : 'dark', false);
-      }
-    </script>
   </head>
   <body>
     <a class="skip-link" href="#main">{t('skip')}</a>
-    <div class="scroll-progress" aria-hidden="true"></div>
     <slot name="header" />
     <main id="main">
       <slot />
     </main>
     <slot name="footer" />
-
-    <!-- Vercel Web Analytics + Speed Insights (free on Hobby; enable both in the project dashboard) -->
     <Analytics />
     <SpeedInsights />
-
-    <!-- Cursor tilt for [data-tilt] elements: fine pointers only, no reduced motion, max 4deg -->
-    <script>
-      const fine = matchMedia('(pointer: fine)').matches;
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (fine && !calm) {
-        const MAX = 4;
-        let current: HTMLElement | null = null;
-        let frame = 0;
-        let x = 0;
-        let y = 0;
-        const reset = (el: HTMLElement | null) => {
-          el?.style.removeProperty('--tilt-x');
-          el?.style.removeProperty('--tilt-y');
-        };
-        const apply = () => {
-          frame = 0;
-          if (!current) return;
-          const r = current.getBoundingClientRect();
-          const nx = Math.max(-1, Math.min(1, ((x - r.left) / r.width - 0.5) * 2));
-          const ny = Math.max(-1, Math.min(1, ((y - r.top) / r.height - 0.5) * 2));
-          const max = Number(current.dataset.tilt) || MAX;
-          current.style.setProperty('--tilt-x', `${(-ny * max).toFixed(2)}deg`);
-          current.style.setProperty('--tilt-y', `${(nx * max).toFixed(2)}deg`);
-        };
-        document.addEventListener('pointermove', (e) => {
-          if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-          const el = (e.target as Element | null)?.closest<HTMLElement>('[data-tilt]') ?? null;
-          if (el !== current) {
-            reset(current);
-            current = el;
-          }
-          if (!current) return;
-          x = e.clientX;
-          y = e.clientY;
-          if (!frame) frame = requestAnimationFrame(apply);
-        });
-        document.documentElement.addEventListener('pointerleave', () => {
-          reset(current);
-          current = null;
-        });
-      }
-    </script>
   </body>
 </html>

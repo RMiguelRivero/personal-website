@@ -1,0 +1,142 @@
+---
+import type { Education as EducationEntry, Language } from '../lib/resume';
+import { hasItems } from '../lib/resume';
+import Section from './Section.astro';
+import { fill, i18n } from '../i18n/ui';
+
+interface Props {
+  education?: EducationEntry[];
+  languages?: Language[];
+}
+const { education = [], languages = [] } = Astro.props;
+const { t } = i18n(Astro.currentLocale);
+
+const showEducation = hasItems(education);
+const showLanguages = hasItems(languages);
+const year = (iso?: string) => iso?.slice(0, 4) ?? '';
+const degreeText = (e: EducationEntry) =>
+  e.studyType && e.area
+    ? fill(t('tile.degree'), { studyType: e.studyType, area: e.area })
+    : [e.studyType, e.area].filter(Boolean).join(' ');
+---
+
+{
+  (showEducation || showLanguages) && (
+    <Section id="education" title={t('section.education')}>
+      <div class:list={['edu', !(showEducation && showLanguages) && 'edu--single']}>
+        {showEducation && (
+          <div class="col">
+            <p class="label label--red">{t('edu.degree')}</p>
+            <ul class="degrees">
+              {education.map((e) => (
+                <li>
+                  {degreeText(e) && <h3 class="degree">{degreeText(e)}</h3>}
+                  <p class="meta">
+                    {[
+                      e.institution,
+                      [year(e.startDate), e.endDate ? year(e.endDate) : t('date.present')]
+                        .filter(Boolean)
+                        .join(' — '),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {showLanguages && (
+          <div class="col">
+            <p class="label label--red">{t('tile.languages')}</p>
+            <ul class="langs">
+              {languages.map((l) => (
+                <li>
+                  <span class="lang-name">{l.language}</span>
+                  {l.fluency && <span class="fluency">{l.fluency}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Section>
+  )
+}
+
+<style>
+  .edu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5rem;
+    border-top: var(--rule);
+    padding-top: var(--space-4);
+  }
+
+  .edu--single {
+    grid-template-columns: 1fr;
+  }
+
+  .col {
+    min-width: 0;
+  }
+
+  .degrees {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .degree {
+    margin: var(--space-2) 0 var(--space-2);
+    font-size: 2.125rem;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    font-size: 1.1875rem;
+    color: var(--muted);
+  }
+
+  .langs {
+    list-style: none;
+    margin-top: var(--space-2);
+  }
+
+  .langs li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding-block: 0.625rem;
+    border-top: var(--hair);
+    font-size: 1.3125rem;
+    font-weight: 600;
+  }
+
+  .langs li:first-child {
+    border-top: 0;
+  }
+
+  .fluency {
+    font-size: 1.1875rem;
+    font-weight: 400;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  @media (width < 48rem) {
+    .edu {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+    }
+
+    .degree {
+      font-size: 1.75rem;
+    }
+  }
+</style>

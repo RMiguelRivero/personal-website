@@ -417,7 +417,7 @@
   ],
   "x-site": {
     "headline": "Construyo plataformas frontend donde cada milisegundo, cada actualización en tiempo real y cada norma de mercado importan.",
-    "tagline": "Más de 12 años · más de 9 en iGaming · en remoto",
+    "facts": [{ "value": "12+", "label": "years" }],
     "now": "Arquitectura de microfrontends, renderizado en servidor y caché en el edge para un casino online y casa de apuestas regulados.",
     "focus": [
       {
@@ -434,7 +434,6 @@
       }
     ],
     "ai": "Pasos pequeños, siempre revisados. Velocidad sin deuda de calidad.",
-    "location": "Trabajo en remoto",
     "stack": [
       "JavaScript",
       "TypeScript",

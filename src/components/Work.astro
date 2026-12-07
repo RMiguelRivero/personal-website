@@ -1,6 +1,6 @@
 ---
 import type { Work } from '../lib/resume';
-import { dateRange, distinctCompanies } from '../lib/resume';
+import { dateRange, distinctCompanies, shortCompanyName } from '../lib/resume';
 import Section from './Section.astro';
 import { fill, localeTags, i18n } from '../i18n/ui';
 
@@ -67,48 +67,60 @@ const caption = fill(t('experience.caption'), {
 <Section id="experience" title={t('section.experience')} caption={caption}>
   <ol class="jobs">
     {
-      items.map((job) => {
+      items.map((job, index) => {
         const current = job.current === true || !job.endDate;
         const when = job.startDate ? dateRange(job.startDate, job.endDate, lang) : '';
-        const year = job.startDate?.slice(0, 4) ?? '';
         const length = duration(job);
         const highlights = job.highlights ?? [];
+        const meta = [job.location, job.industry, length].filter(Boolean);
+        const number = String(index + 1).padStart(2, '0');
 
         return (
-          <li class="job" data-reveal>
-            <div class="when">
-              <p class="year">
-                <time datetime={job.startDate}>{year}</time>
-                {current && <span aria-hidden="true"> →</span>}
-              </p>
-              {when && <p class="range">{when}</p>}
-              {length && <p class="length">{length}</p>}
-            </div>
-
+          <li class="job">
             <details
-              class:list={['tile', 'job-card', { 'tile--lime': current }]}
+              class="job-card"
               open={current}
               itemscope
               itemtype="https://schema.org/OrganizationRole"
             >
               <summary class="job-summary">
-                <div class="job-text">
-                  <h3 class="company">{job.name}</h3>
+                <span class="num label">{number}</span>
+                <h3 class="company">
+                  {shortCompanyName(job.name)}
+                  <meta itemprop="name" content={job.name} />
+                </h3>
+                <span class="role-wrap">
                   <span class="role" itemprop="roleName">
                     {job.position}
                   </span>
-                  {job.summary && <span class="one-liner">{job.summary}</span>}
-                </div>
-                <span class="plus-icon" aria-hidden="true" />
+                  {job.summary && <span class="sum">{job.summary}</span>}
+                </span>
+                <span class="dates label">{when}</span>
+                {meta.length > 0 && (
+                  <span class="meta meta--summary label">
+                    {meta.map((line, i) => (
+                      <span class="meta-item">
+                        {i > 0 && (
+                          <span class="meta-sep" aria-hidden="true">
+                            {' · '}
+                          </span>
+                        )}
+                        {line}
+                      </span>
+                    ))}
+                  </span>
+                )}
+                <span class="plus-icon" aria-hidden="true"></span>
               </summary>
 
               <div class="job-body">
-                {job.industry || job.location ? (
-                  <ul class="chip-list meta">
-                    {job.industry && <li class="chip">{job.industry}</li>}
-                    {job.location && <li class="chip">{job.location}</li>}
+                {meta.length > 0 && (
+                  <ul class="meta label">
+                    {meta.map((line) => (
+                      <li>{line}</li>
+                    ))}
                   </ul>
-                ) : null}
+                )}
                 {highlights.length > 0 && (
                   <ul class="highlights">
                     {highlights.map((highlight) => (
@@ -127,145 +139,253 @@ const caption = fill(t('experience.caption'), {
 
 <style>
   .jobs {
-    display: grid;
-    gap: var(--bento-gap);
     list-style: none;
-  }
-
-  /* Phones: the date block sits above its card, not sticky */
-  .job {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  .when {
-    min-width: 0;
-  }
-  .year {
     margin: 0;
-    font-size: 2.125rem;
-    font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1;
-  }
-  .range,
-  .length {
-    margin: var(--space-1) 0 0;
-    font-size: var(--fs-sm);
-    line-height: 1.4;
-    color: var(--fg-muted);
+    padding: 0;
   }
 
-  @media (width >= 48rem) {
-    .job {
-      grid-template-columns: 11rem minmax(0, 1fr);
-      gap: var(--space-6);
-      align-items: start;
-    }
-    /* Date column stays in view while its card scrolls past */
-    .when {
-      position: sticky;
-      top: 6rem;
-      padding-top: 1.75rem;
-    }
+  .job {
+    border-top: var(--hair);
+  }
+  .job:last-child {
+    border-bottom: var(--hair);
   }
 
-  @media (width >= 64rem) {
-    .job {
-      grid-template-columns: 200px minmax(0, 1fr);
-    }
-  }
-
-  /* ----- Card ----- */
-  /* .tile is a flex column; a details element needs block layout */
-  .job-card {
-    display: block;
-  }
-
+  /* ----- Summary row ----- */
   .job-summary {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-6);
+    display: grid;
+    grid-template-columns: 56px 300px minmax(0, 1fr) auto 28px;
+    gap: 24px;
+    align-items: baseline;
+    padding: 24px 0;
     cursor: pointer;
     list-style: none;
-    border-radius: var(--radius-sm);
+    /* The ink fill reaches the container edges with side shadows, not margin/padding, so the row
+       never changes size on hover and the fill fades in and out as one piece. */
+    --bleed-on:
+      var(--pad) 0 0 0 var(--ink),
+      calc(var(--pad) * -1) 0 0 0 var(--ink);
+    box-shadow:
+      var(--pad) 0 0 0 transparent,
+      calc(var(--pad) * -1) 0 0 0 transparent;
   }
   .job-summary::-webkit-details-marker {
     display: none;
   }
+
+  /* Hover and keyboard focus: ink fill, paper text, full-bleed to the container edges.
+     Hover is limited to devices that can hover, so a tap does not leave the row inverted. */
+  @media (hover: hover) {
+    .job-summary:hover {
+      background: var(--ink);
+      color: var(--paper);
+      box-shadow: var(--bleed-on);
+    }
+  }
   .job-summary:focus-visible {
-    outline-offset: 6px;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: var(--bleed-on);
+    outline: 2px solid var(--paper);
+    outline-offset: -4px;
   }
 
-  .job-text {
-    display: block;
-    min-width: 0;
-  }
-
-  .company {
-    font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
-  }
-  .job-card[open] .company {
-    font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem);
-  }
-
-  .role {
-    display: block;
-    margin-top: 0.25rem;
-    font-size: 1.25rem;
-    font-weight: 700;
-    line-height: 1.25;
-  }
-
-  .one-liner {
-    display: block;
-    max-width: 60ch;
-    margin-top: 0.375rem;
-    color: var(--fg-muted);
-    line-height: 1.5;
-  }
-  .job-card[open] .one-liner {
-    display: none;
-  }
-
-  .plus-icon {
-    margin-top: 0.25rem;
-  }
-
-  /* ----- Expanded content ----- */
-  .job-body {
-    margin-top: var(--space-6);
-  }
-
-  .meta {
-    margin-bottom: var(--space-6);
-  }
-
-  .highlights {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-    list-style: none;
-  }
-  @media (width >= 64rem) {
-    .highlights {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3) var(--space-8);
+  @media (prefers-reduced-motion: no-preference) {
+    .job-summary {
+      transition:
+        background-color var(--dur),
+        box-shadow var(--dur),
+        color var(--dur);
     }
   }
 
+  .company {
+    margin: 0;
+    font-size: 2.125rem; /* 34px */
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1;
+    color: inherit;
+  }
+
+  .role-wrap {
+    min-width: 0;
+  }
+  .role {
+    display: block;
+    font-size: 1.1875rem; /* 19px */
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .sum {
+    display: block;
+    margin-top: 4px;
+    font-size: 1.0625rem; /* 17px */
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  /* Open rows show the highlights, which cover the one-line summary, so the summary is hidden
+     there to avoid saying the same thing twice. Roles without highlights keep it. */
+  .job-card[open]:has(.highlights) .sum {
+    display: none;
+  }
+  .job-summary:hover .sum,
+  .job-summary:focus-visible .sum,
+  .job-summary:hover .dates,
+  .job-summary:focus-visible .dates,
+  .job-summary:hover .meta--summary,
+  .job-summary:focus-visible .meta--summary {
+    color: inherit;
+  }
+
+  .dates {
+    color: var(--muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .plus-icon {
+    justify-self: end;
+  }
+
+  /* ----- Expanded body: same columns as the summary row ----- */
+  .job-body {
+    display: grid;
+    grid-template-columns: 56px 300px minmax(0, 1fr);
+    gap: 24px;
+    padding: 0 0 30px;
+  }
+
+  .meta {
+    grid-column: 2;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+  }
+  .meta li + li {
+    margin-top: 2px;
+  }
+  /* Summary copy of the meta is shown only for open rows below 64rem (see the blocks below). */
+  .meta--summary,
+  .meta-sep {
+    display: none;
+  }
+
+  .highlights {
+    grid-column: 3 / -1;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    columns: 2;
+    column-gap: 40px;
+  }
   .highlights li {
     position: relative;
-    padding-inline-start: 1.5rem;
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    break-inside: avoid;
+    padding: 0 0 12px 1.4em;
+    font-size: 1.03125rem; /* 16.5px */
+    line-height: 1.45;
   }
   .highlights li::before {
     content: "→" / "";
     position: absolute;
     left: 0;
-    font-weight: 800;
+    color: var(--red);
+  }
+
+  /* ----- Below 64rem ----- */
+  @media (width < 64rem) {
+    .job-body .meta {
+      display: none;
+    }
+    .job-card[open] .meta--summary {
+      display: block;
+      grid-column: 2;
+      grid-row: 4;
+      text-align: left;
+    }
+    /* <summary> only allows phrasing content, so this copy is built from spans, one per line */
+    .meta--summary .meta-item {
+      display: block;
+    }
+    .meta--summary .meta-item + .meta-item {
+      margin-top: 2px;
+    }
+
+    .job-summary {
+      grid-template-columns: 28px 1fr 22px;
+      gap: 4px 12px;
+      padding: 18px 0;
+    }
+    .job-summary > .num {
+      grid-column: 1;
+      grid-row: 1 / 3;
+    }
+    .company {
+      grid-column: 2;
+      grid-row: 1;
+      font-size: 1.75rem; /* 28px */
+    }
+    .role-wrap {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .dates {
+      grid-column: 2;
+      grid-row: 3;
+      text-align: left;
+    }
+    .plus-icon {
+      grid-column: 3;
+      grid-row: 1;
+      --plus-size: 1.375rem;
+    }
+    .sum {
+      font-size: 1rem;
+    }
+
+    .job-body {
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 12px;
+    }
+    .meta,
+    .highlights {
+      grid-column: 2;
+    }
+    .highlights {
+      columns: 1;
+    }
+  }
+
+  /* ----- 48rem to 64rem: meta column to the right of company, role and dates ----- */
+  @media (width >= 48rem) and (width < 64rem) {
+    .job-summary {
+      grid-template-columns: 28px minmax(0, 1fr) auto 22px;
+    }
+    .plus-icon {
+      grid-column: 4;
+      grid-row: 1;
+    }
+    .job-card[open] .meta--summary {
+      grid-column: 3;
+      grid-row: 1 / 4;
+      align-self: end;
+      text-align: right;
+      white-space: nowrap;
+    }
+  }
+
+  /* ----- Phones: meta as one line under the dates, items joined by aria-hidden dots.
+     Items stay whole; the line may only wrap at the spaces around a separator dot. */
+  @media (width < 48rem) {
+    .job-card[open] .meta--summary .meta-item {
+      display: inline;
+      white-space: nowrap;
+    }
+    .job-card[open] .meta-sep {
+      display: inline;
+      white-space: normal;
+    }
   }
 </style>

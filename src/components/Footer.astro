@@ -11,34 +11,39 @@ const builtItems = t('footer.built').split(' · ');
 ---
 
 <footer class="site-footer">
-  <div class="container inner">
-    <p>© {year} {name}</p>
-    <ul class="meta">
-      {
-        builtItems.map((item, i) => (
-          <li>
-            {i > 0 && <span class="sep" aria-hidden="true">·</span>}
-            {item}
-          </li>
-        ))
-      }
-    </ul>
+  <div class="container">
+    <div class="inner">
+      <p class="label">© {year} {name}</p>
+      <ul class="label meta">
+        {
+          builtItems.map((item, i) => (
+            <li>
+              {i > 0 && <span class="sep" aria-hidden="true">·</span>}
+              {item}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
   </div>
 </footer>
 
 <style>
   .site-footer {
-    margin-top: var(--space-section);
-    font-size: var(--fs-sm);
-    color: var(--fg-muted);
+    margin-top: var(--section-pad);
   }
+
+  /* The 2px rule spans the content width (inside the container padding) */
   .inner {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+    align-items: baseline;
     gap: var(--space-2) var(--space-6);
-    padding-block: var(--space-6) var(--space-12);
+    padding-block: var(--space-4) var(--space-12);
+    border-top: var(--rule);
   }
+
   /*
    * Items are never broken; the row wraps only between items. A separator
    * is drawn in the column gap to the left of every item after the first.
@@ -55,13 +60,18 @@ const builtItems = t('footer.built').split(' · ');
     row-gap: var(--space-2);
     overflow: hidden;
   }
+
   .meta li {
     position: relative;
     white-space: nowrap;
   }
+
+  /* The separator box is exactly the 1em column gap, so the dot is centred between the items. */
   .sep {
     position: absolute;
     right: 100%;
-    margin-right: calc(0.5em - 0.15em);
+    width: 1em;
+    text-align: center;
+    letter-spacing: 0;
   }
 </style>

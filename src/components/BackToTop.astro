@@ -4,9 +4,6 @@ import { i18n } from '../i18n/ui';
 const { t } = i18n(Astro.currentLocale);
 ---
 
-<!-- Phones only, no JavaScript. A plain link to #top (the hero): the smooth scroll comes from
-     html { scroll-behavior }, which is already instant under reduced motion. It is shown by a
-     scroll-driven animation from the moment #experience reaches the top of the viewport. -->
 <a class="back-to-top" href="#top" aria-label={t('nav.backToTop')}>
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -25,34 +22,24 @@ const { t } = i18n(Astro.currentLocale);
     width: 44px;
     height: 44px;
     padding: 0;
-    border: 1px solid var(--border);
-    /* Squircle: a superellipse via corner-shape where supported; elsewhere a rounded square,
-       which is closer to that shape than a circle. Border, shadow and focus ring follow it. */
-    border-radius: 30%;
-    @supports (corner-shape: squircle) {
-      border-radius: 50%;
-      corner-shape: squircle;
-    }
-    background: var(--tile);
-    color: var(--fg);
-    box-shadow: var(--shadow-lift);
+    border: 0;
+    border-radius: 0;
+    background: var(--ink);
+    color: var(--paper);
     text-decoration: none;
-    transition:
-      border-color var(--dur),
-      color var(--dur);
+    transition: background-color var(--dur);
 
-    /* Browsers without scroll-driven animations (or timeline-scope) never show it, like the header's
-       scroll-driven border. visibility also keeps the hidden button out of the tab order and taps. */
+    /* Browsers without scroll-driven animations (or timeline-scope) never show it. visibility also
+       keeps the hidden button out of the tab order and taps. */
     visibility: hidden;
 
     &:hover,
     &:focus-visible {
-      border-color: var(--accent);
-      color: var(--accent);
+      background: var(--red-ink);
     }
 
     &:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--red-ink);
       outline-offset: 3px;
     }
 

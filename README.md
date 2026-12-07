@@ -68,15 +68,13 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     ├── lib/
     │   ├── resume.ts         # JSON Resume types + date helpers
     │   ├── icons.ts          # name → Simple Icons inline SVG (server-side)
-    │   ├── skillCloud.ts     # hero word cloud: skills weighted by recency
     │   └── resend.ts         # minimal Resend API client (fetch, no SDK)
     ├── styles/
     │   ├── tokens.css        # custom properties, light-dark() palette
     │   └── global.css        # native nesting, cards, scroll-driven animations, view transition
     ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
-    ├── components/           # ResumePage (body shared by / and /es/), Header, Hero, SkillCloud,
-    │                         # Section, Work, Projects, Education, Skills, Languages,
-    │                         # Certificates, Contact, Footer
+    ├── components/           # ResumePage (body shared by / and /es/), Header, Hero,
+    │                         # Section, Work, Education, Skills, Contact, Footer, BackToTop
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/

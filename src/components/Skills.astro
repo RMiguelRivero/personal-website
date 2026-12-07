@@ -1,5 +1,6 @@
 ---
 import type { Skill } from '../lib/resume';
+import { hasItems } from '../lib/resume';
 import Section from './Section.astro';
 import { i18n } from '../i18n/ui';
 
@@ -8,23 +9,31 @@ interface Props {
 }
 const { items } = Astro.props;
 const { t } = i18n(Astro.currentLocale);
-
-// The AI group gets the lime tile. The English name starts with "AI", the Spanish one
-// ("Desarrollo asistido por IA") has "IA" as a word, so match either.
-const isAiGroup = (name = '') => /\b(AI|IA)\b/.test(name);
+// Groups with neither a name nor keywords are skipped, so numbering stays consecutive.
+const groups = items.filter((group) => group.name || hasItems(group.keywords));
 ---
 
 <Section id="skills" title={t('section.skills')}>
-  <div class="skills">
+  <div>
     {
-      items.map((group) => (
-        <div class:list={['tile', isAiGroup(group.name) && 'tile--lime']} data-reveal>
-          <h3 class="label">{group.name}</h3>
-          <ul class="chip-list">
-            {group.keywords?.map((keyword) => (
-              <li class="chip">{keyword}</li>
-            ))}
-          </ul>
+      groups.map((group, index) => (
+        <div class="skill">
+          <span class="label num">{String(index + 1).padStart(2, '0')}</span>
+          {group.name && <h3 class="name">{group.name}</h3>}
+          {hasItems(group.keywords) && (
+            <ul class="keywords" role="list">
+              {group.keywords.map((keyword, i, all) => (
+                <li>
+                  <span class="kw">{keyword}</span>
+                  {i < all.length - 1 && (
+                    <span class="sep" aria-hidden="true">
+                      {' / '}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ))
     }
@@ -32,43 +41,60 @@ const isAiGroup = (name = '') => /\b(AI|IA)\b/.test(name);
 </Section>
 
 <style>
-  /* Tiles size to their content. Rows stretch so tiles in one row share a height. */
-  .skills {
+  /* One ruled row per group: 1px ink top rule, the last row also closes with a rule */
+  .skill {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
-    gap: var(--bento-gap);
+    grid-template-columns: 56px 1fr 2fr;
+    gap: 24px;
+    align-items: baseline;
+    padding-block: 18px;
+    border-top: var(--hair);
   }
 
-  /* 7 groups: 3 + 3 + 1 on desktop, 2 + 2 + 2 + 1 on tablet. A lone last tile takes the whole
-     row, so there is no hole. The nth-child rules keep this correct for any group count. */
-  @media (width >= 48rem) and (width < 64rem) {
-    .skills {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .skills > .tile:last-child:nth-child(odd) {
-      grid-column: 1 / -1;
-    }
+  .skill:last-child {
+    border-bottom: var(--hair);
   }
 
-  @media (width >= 64rem) {
-    .skills {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .skills > .tile:last-child:nth-child(3n + 1) {
-      grid-column: 1 / -1;
-    }
+  .name {
+    font-size: 1.5rem; /* 24px */
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
-  /* Stack from the top: label, then chips right under it. Rows still share a height, so the
-     spare space collects at the bottom of the shorter tiles. */
-  .skills .tile {
-    justify-content: flex-start;
-    gap: var(--space-4);
+  .keywords {
+    font-size: var(--fs-text);
+    line-height: 1.4;
+    letter-spacing: -0.01em;
   }
 
-  /* Chips on the lime tile: translucent dark, so they stay readable on lime */
-  .tile--lime {
-    --chip: color-mix(in oklab, var(--on-lime) 14%, transparent);
+  .keywords li {
+    display: inline;
+  }
+
+  /* Each keyword stays on one line; the spaces around the slash let a row wrap between keywords */
+  .kw {
+    white-space: nowrap;
+  }
+
+  .sep {
+    color: var(--red);
+    font-weight: 400;
+  }
+
+  @media (width < 48rem) {
+    .skill {
+      grid-template-columns: 28px 1fr;
+      gap: 4px 12px;
+    }
+
+    .name {
+      grid-column: 2;
+      font-size: 1.3125rem; /* 21px */
+    }
+
+    .keywords {
+      grid-column: 2;
+      font-size: 1.125rem; /* 18px */
+    }
   }
 </style>

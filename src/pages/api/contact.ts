@@ -67,7 +67,7 @@ export const POST: APIRoute = async ({ request, clientAddress, url }) => {
   }
 
   // Accept JSON (fetch) and regular form posts (no-JS fallback).
-  let payload: Record<string, unknown>;
+  let payload: Record<string, unknown> | null;
   try {
     const type = request.headers.get('content-type') ?? '';
     payload = type.includes('application/json')
@@ -76,6 +76,8 @@ export const POST: APIRoute = async ({ request, clientAddress, url }) => {
   } catch {
     return fail('invalid_body', 400);
   }
+  // A JSON body such as `null` parses fine but has no fields to read.
+  if (typeof payload !== 'object' || payload === null) return fail('invalid_body', 400);
 
   const name = String(payload.name ?? '').trim();
   const email = String(payload.email ?? '').trim();

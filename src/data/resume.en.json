@@ -417,7 +417,7 @@
   ],
   "x-site": {
     "headline": "I build frontend platforms where every millisecond, live update and market rule matters.",
-    "tagline": "12+ years · 9+ in iGaming · remote-first",
+    "facts": [{ "value": "12+", "label": "years" }],
     "now": "Microfrontend architecture, server-side rendering and edge caching for a regulated online casino and sportsbook.",
     "focus": [
       {
@@ -434,7 +434,6 @@
       }
     ],
     "ai": "Small steps, reviewed every time. Speed without quality debt.",
-    "location": "Working remotely",
     "stack": [
       "JavaScript",
       "TypeScript",

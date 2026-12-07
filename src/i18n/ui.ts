@@ -15,17 +15,16 @@ export const localeTags: Record<Lang, { bcp47: string; og: string }> = {
 const en = {
   skip: 'Skip to content',
   'nav.label': 'Primary',
+  'nav.menu': 'Menu',
   'nav.experience': 'Experience',
   'nav.skills': 'Skills',
   'nav.contact': 'Contact',
   'nav.top': 'back to top',
   'nav.backToTop': 'Back to top',
-  'theme.dark': 'Dark',
   'lang.switch': 'Language',
 
   'section.experience': 'Experience',
   'section.skills': 'Skills',
-  'section.contact': 'Contact',
 
   'date.present': 'Present',
   'contact.lede':
@@ -50,21 +49,25 @@ const en = {
 
   'footer.built': 'Built with Astro · Deployed on Vercel',
 
-  'tile.about': 'About',
   'tile.highlights': 'Recent highlights · {company}',
   'tile.highlightsGeneric': 'Recent highlights',
   'tile.stack': 'Stack',
-  'tile.companies': "Where I've worked",
-  'tile.companiesMeta': '{n} companies · {start} — today',
   'tile.focus': 'What I do',
   'tile.ai': 'Working with AI',
-  'tile.location': 'Based in Spain',
   'tile.clockFallback': 'Madrid time',
   'tile.degree': '{studyType} {area}',
-  'tile.education': 'Education',
   'tile.languages': 'Languages',
-  'contact.cta': "Let's talk →",
   'experience.caption': '{n} companies · {start} → today',
+
+  'nav.education': 'Education',
+  'section.education': 'Education',
+  'header.where': 'Based in Spain · Remote',
+  'row.role': 'Role',
+  'fact.years': 'years building products',
+  'edu.degree': 'Degree',
+  'contact.clock': 'Madrid · {zone}',
+  'contact.ctaLead': "Let's",
+  'contact.ctaAccent': 'talk',
 } as const;
 
 export type UIKey = keyof typeof en;
@@ -72,17 +75,16 @@ export type UIKey = keyof typeof en;
 const es: Record<UIKey, string> = {
   skip: 'Saltar al contenido',
   'nav.label': 'Principal',
+  'nav.menu': 'Menú',
   'nav.experience': 'Experiencia',
   'nav.skills': 'Habilidades',
   'nav.contact': 'Contacto',
   'nav.top': 'volver arriba',
   'nav.backToTop': 'Volver arriba',
-  'theme.dark': 'Oscuro',
   'lang.switch': 'Idioma',
 
   'section.experience': 'Experiencia',
   'section.skills': 'Habilidades',
-  'section.contact': 'Contacto',
 
   'date.present': 'Actualidad',
   'contact.lede':
@@ -107,27 +109,31 @@ const es: Record<UIKey, string> = {
 
   'footer.built': 'Hecho con Astro · Desplegado en Vercel',
 
-  'tile.about': 'Sobre mí',
   'tile.highlights': 'Lo más destacado · {company}',
   'tile.highlightsGeneric': 'Lo más destacado',
   'tile.stack': 'Stack',
-  'tile.companies': 'Dónde he trabajado',
-  'tile.companiesMeta': '{n} empresas · {start} — hoy',
   'tile.focus': 'Qué hago',
   'tile.ai': 'Trabajando con IA',
-  'tile.location': 'Desde España',
   'tile.clockFallback': 'Hora de Madrid',
   'tile.degree': '{studyType} en {area}',
-  'tile.education': 'Formación',
   'tile.languages': 'Idiomas',
-  'contact.cta': 'Hablemos →',
   'experience.caption': '{n} empresas · {start} → hoy',
+
+  'nav.education': 'Formación',
+  'section.education': 'Formación',
+  'header.where': 'Desde España · En remoto',
+  'row.role': 'Puesto',
+  'fact.years': 'años creando productos',
+  'edu.degree': 'Titulación',
+  'contact.clock': 'Madrid · {zone}',
+  'contact.ctaLead': 'Hablemos',
+  'contact.ctaAccent': '.',
 };
 
 export const ui: Record<Lang, Record<UIKey, string>> = { en, es };
 
 export const isLang = (value: unknown): value is Lang =>
-  typeof value === 'string' && value in languages;
+  typeof value === 'string' && Object.hasOwn(languages, value);
 
 /** Replace `{key}` tokens in a UI template with the given values. Unknown tokens are left as-is. */
 export const fill = (template: string, values: Record<string, string | number>): string =>
