@@ -31,7 +31,7 @@ const locales = Object.keys(languages) as Lang[];
           >{code.toUpperCase()}</a>
         ))}
       </div>
-      <button class="theme-toggle" type="button" aria-label={t('theme.dark')} aria-pressed="true" data-theme-toggle>
+      <button class="icon-btn theme-toggle" type="button" aria-label={t('theme.dark')} aria-pressed="true" data-theme-toggle>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="sun">
           <circle cx="12" cy="12" r="4" fill="currentColor" />
           <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -42,14 +42,36 @@ const locales = Object.keys(languages) as Lang[];
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor" />
         </svg>
       </button>
+      <button class="icon-btn menu-toggle" type="button" popovertarget="site-menu" aria-label={t('nav.menu')}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line class="bar-top" x1="4" y1="7" x2="20" y2="7" />
+          <line class="bar-mid" x1="4" y1="12" x2="20" y2="12" />
+          <line class="bar-bottom" x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
     </div>
   </div>
+
+  <nav id="site-menu" class="menu" popover aria-label={t('nav.label')}>
+    <ul class="menu-links">
+      {links.map(({ href, label }, i) => (
+        <li style={`--i:${i}`}>
+          <a href={href}>
+            <span class="label" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            <span class="menu-name">{label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p class="label menu-foot">{t('tile.location')}</p>
+  </nav>
 </header>
 
-{/* The only script in the header: flip the theme and remember it (CSS can't persist state).
-    window.setTheme comes from Layout's head script, which sets data-theme before first paint.
-    The icon is pure CSS: light-dark() follows the color-scheme that :root[data-theme] sets.
-    aria-pressed (true = dark) is synced from data-theme on load and on click. */}
+{/* Theme: flip it and remember it (CSS can't persist state). window.setTheme comes from Layout's
+    head script; aria-pressed (true = dark) is synced from data-theme on load and on click.
+    Menu: the popover opens and closes without script; a popover does not close itself when an
+    in-page link inside it is followed, so close it here, and when the window leaves the phone layout. */}
 <script is:inline>
   const themeToggle = document.querySelector('[data-theme-toggle]');
   const syncThemeToggle = () => {
@@ -60,6 +82,19 @@ const locales = Object.keys(languages) as Lang[];
     syncThemeToggle();
   });
   syncThemeToggle();
+
+  const siteMenu = document.getElementById('site-menu');
+  if (siteMenu && siteMenu.hidePopover) {
+    const closeMenu = () => {
+      if (siteMenu.matches(':popover-open')) siteMenu.hidePopover();
+    };
+    siteMenu.addEventListener('click', (event) => {
+      if (event.target.closest?.('a')) closeMenu();
+    });
+    matchMedia('(width >= 48rem)').addEventListener('change', (event) => {
+      if (event.matches) closeMenu();
+    });
+  }
 </script>
 
 <style>
@@ -72,7 +107,6 @@ const locales = Object.keys(languages) as Lang[];
     -webkit-backdrop-filter: var(--blur);
     backdrop-filter: var(--blur);
 
-    /* Border fades in once the page has scrolled (scroll-driven) */
     @supports (animation-timeline: scroll()) {
       animation: header-border linear both;
       animation-timeline: scroll(root block);
@@ -88,10 +122,8 @@ const locales = Object.keys(languages) as Lang[];
     display: flex;
     align-items: center;
     gap: var(--space-6);
-    height: 4.25rem;
+    height: var(--header-h);
 
-    /* The whole nav is one marker group, so the brand link (#top) is the active marker while the
-       hero is showing and no section link is highlighted. Language links aren't fragments, so they're ignored. */
     @supports (scroll-target-group: auto) {
       scroll-target-group: auto;
     }
@@ -120,7 +152,7 @@ const locales = Object.keys(languages) as Lang[];
     gap: var(--space-6);
     margin-inline-start: auto;
     list-style: none;
-    font-size: 0.9375rem;
+    font-size: var(--fs-base);
     font-weight: 600;
 
     & a {
@@ -143,8 +175,6 @@ const locales = Object.keys(languages) as Lang[];
       }
     }
 
-    /* Current section, tracked by the browser (no script): full-contrast text with a lime underline.
-       Browsers without scroll-target-group simply don't highlight. */
     @supports (scroll-target-group: auto) and selector(:target-current) {
       & a:target-current {
         color: var(--fg);
@@ -176,9 +206,6 @@ const locales = Object.keys(languages) as Lang[];
     & a {
       padding: var(--space-1) var(--space-2);
 
-      /* Centre the capitals, not the line box: trim the text to cap height / baseline, then
-         pad so the link keeps exactly its original height (2 × padding + one line).
-         Other browsers keep the plain padding above. */
       @supports (text-box: trim-both cap alphabetic) {
         text-box: trim-both cap alphabetic;
         padding-block: calc((2 * var(--space-1) + 1lh - 1cap) / 2);
@@ -191,8 +218,6 @@ const locales = Object.keys(languages) as Lang[];
 
       &:hover { color: var(--fg); }
 
-      /* Lime fill + dark text (16.6:1), the same "selected" signal as the brand accent; the old
-         --chip fill was nearly invisible against the tile in dark mode. */
       &[aria-current='true'] {
         background: var(--lime);
         color: var(--on-lime);
@@ -201,7 +226,7 @@ const locales = Object.keys(languages) as Lang[];
     }
   }
 
-  .theme-toggle {
+  .icon-btn {
     display: grid;
     place-items: center;
     flex: none;
@@ -213,20 +238,170 @@ const locales = Object.keys(languages) as Lang[];
     background: var(--tile);
     color: var(--fg);
     cursor: pointer;
-    transition: background var(--dur);
+    transition: background var(--dur), color var(--dur), border-color var(--dur);
 
-    /* Same hover feel as the EN / ES switch: a chip-coloured background */
     &:hover { background: var(--chip); }
 
     &:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 3px;
     }
+  }
 
-    /* Show the icon of the active theme. light-dark() resolves against the color-scheme that
-       :root[data-theme] sets before first paint (tokens.css), so no script is needed for the icon. */
+  .theme-toggle {
     & svg { grid-area: 1 / 1; transition: color var(--dur); }
     & .sun { color: light-dark(var(--fg), transparent); }
     & .moon { color: light-dark(transparent, var(--fg)); }
+  }
+
+  .menu-toggle {
+    display: none;
+
+    & line {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition:
+        translate var(--dur) var(--ease-out),
+        rotate var(--dur) var(--ease-out),
+        opacity var(--dur) var(--ease-out);
+    }
+  }
+
+  .menu {
+    display: none;
+  }
+
+  @media (width < 48rem) {
+    @supports selector(:popover-open) {
+      .menu-toggle {
+        display: grid;
+      }
+
+      .site-header:has(.menu:popover-open) {
+        animation: none;
+        border-bottom-color: var(--border);
+        background: var(--bg);
+
+        & .bar-top {
+          translate: 0 5px;
+          rotate: 45deg;
+        }
+
+        & .bar-mid {
+          opacity: 0;
+        }
+
+        & .bar-bottom {
+          translate: 0 -5px;
+          rotate: -45deg;
+        }
+      }
+
+      .menu:popover-open {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-6);
+        position: fixed;
+        inset: var(--header-h) 0 0;
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: none;
+        margin: 0;
+        padding: var(--space-4) var(--gutter) var(--space-8);
+        border: 0;
+        background: var(--bg);
+        color: var(--fg);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      :global(html:has(.menu:popover-open)) {
+        overflow: hidden;
+      }
+    }
+  }
+
+  .menu-links {
+    display: grid;
+    gap: var(--space-3);
+    list-style: none;
+
+    & a {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      row-gap: var(--space-8);
+      padding: var(--tile-pad);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-tile);
+      background: var(--tile);
+      color: var(--fg);
+      text-decoration: none;
+      transition: background var(--dur), color var(--dur), border-color var(--dur);
+
+      &::after {
+        content: "→";
+        font-size: var(--fs-lead);
+        line-height: 1;
+        color: var(--fg-muted);
+        transition: color var(--dur), translate var(--dur) var(--ease-out);
+      }
+
+      &:hover,
+      &:focus-visible {
+        border-color: transparent;
+        background: var(--lime);
+        color: var(--on-lime);
+
+        & .label,
+        &::after { color: currentColor; }
+
+        &::after { translate: 0.25rem 0; }
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+    }
+
+    & .label {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .menu-name {
+    font-size: var(--fs-heading-lg);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .menu-foot {
+    margin-top: auto;
+    color: var(--fg-muted);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .menu:popover-open {
+      transition: opacity var(--dur) var(--ease-out);
+
+      @starting-style {
+        opacity: 0;
+      }
+
+      & .menu-links li {
+        transition:
+          opacity 360ms var(--ease-out),
+          translate 360ms var(--ease-out);
+        transition-delay: calc(var(--i) * 60ms);
+
+        @starting-style {
+          opacity: 0;
+          translate: 0 1rem;
+        }
+      }
+    }
   }
 </style>

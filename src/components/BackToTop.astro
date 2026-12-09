@@ -26,8 +26,7 @@ const { t } = i18n(Astro.currentLocale);
     height: 44px;
     padding: 0;
     border: 1px solid var(--border);
-    /* Squircle: a superellipse via corner-shape where supported; elsewhere a rounded square,
-       which is closer to that shape than a circle. Border, shadow and focus ring follow it. */
+    
     border-radius: 30%;
     @supports (corner-shape: squircle) {
       border-radius: 50%;
@@ -41,8 +40,6 @@ const { t } = i18n(Astro.currentLocale);
       border-color var(--dur),
       color var(--dur);
 
-    /* Browsers without scroll-driven animations (or timeline-scope) never show it, like the header's
-       scroll-driven border. visibility also keeps the hidden button out of the tab order and taps. */
     visibility: hidden;
 
     &:hover,
@@ -56,26 +53,19 @@ const { t } = i18n(Astro.currentLocale);
       outline-offset: 3px;
     }
 
-    /* The header's nav links are visible from this width, so the button is not needed there */
     @media (width >= 48rem) { display: none; }
   }
 
   @supports (animation-timeline: view()) and (timeline-scope: --experience) {
-    /* #experience lives in another component, so its view timeline is named there and lifted to
-       <body>, the common ancestor, with timeline-scope so this button can use it. */
+    
     :global(body) { timeline-scope: --experience; }
     :global(#experience) { view-timeline: --experience block; }
 
-    /* exit-crossing 0% is the moment the section's top edge reaches the top of the viewport, at any
-       section height. The button fades in over the next 80px of scroll; fill-mode both keeps it hidden
-       before that point and visible for the rest of the page, including after a jump straight past the
-       section (/#contact, restored scroll), because the position is read from the scroll offset itself. */
     .back-to-top {
       animation: back-to-top-in linear both;
       animation-timeline: --experience;
       animation-range: exit-crossing 0% exit-crossing 80px;
 
-      /* Reduced motion: no fade or slide, it simply appears at the same point */
       @media (prefers-reduced-motion: reduce) {
         animation-timing-function: steps(1, jump-start);
       }

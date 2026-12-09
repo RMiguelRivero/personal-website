@@ -1,6 +1,6 @@
 ---
 import type { Basics, Resume } from '../lib/resume';
-import { distinctCompanies, getSiteCopy, hasItems, shortCompanyName } from '../lib/resume';
+import { distinctIndustries, getSiteCopy, hasItems, shortCompanyName } from '../lib/resume';
 import { fill, localeTags, i18n } from '../i18n/ui';
 
 interface Props {
@@ -27,14 +27,8 @@ const work = resume?.work ?? [];
 const currentEntry = work.find((w) => w.current === true || !w.endDate);
 const currentCompany = currentEntry?.name ? shortCompanyName(currentEntry.name) : '';
 
-const companyNames = distinctCompanies(work);
-// Earliest start among roles that have a company name (the same roles distinctCompanies uses).
-const startYear = year(
-  work
-    .filter((w) => w.name && w.startDate)
-    .map((w) => w.startDate as string)
-    .sort()[0],
-);
+const industries = distinctIndustries(work);
+const currentIndustry = currentEntry?.industry?.trim() ?? '';
 
 const clockLocale = localeTags[lang].bcp47;
 ---
@@ -54,7 +48,7 @@ const clockLocale = localeTags[lang].bcp47;
 
   <div class="bento">
     {(site?.headline || basics.label) && (
-      <div class="tile span-3 row-2" data-enter style="--i:1" data-tilt>
+      <div class="tile column column-spread span-6 row-2" data-enter style="--i:1" data-tilt>
         <p class="label">{t('tile.about')}</p>
         <div class="intro-copy">
           {site?.headline && <p class="intro-text">{site.headline}</p>}
@@ -64,7 +58,7 @@ const clockLocale = localeTags[lang].bcp47;
     )}
 
     {site?.now && (
-      <div class="tile tile--lime span-3" data-enter style="--i:2" data-tilt>
+      <div class="tile column column-spread tile--lime span-6" data-enter style="--i:2" data-tilt>
         <p class="label">
           {currentCompany
             ? fill(t('tile.highlights'), { company: currentCompany })
@@ -75,7 +69,7 @@ const clockLocale = localeTags[lang].bcp47;
     )}
 
     {hasItems(site?.stack) && (
-      <div class="tile span-3" data-enter style="--i:3" data-tilt>
+      <div class="tile column column-spread span-6" data-enter style="--i:3" data-tilt>
         <p class="label">{t('tile.stack')}</p>
         <ul class="chip-list">
           {site?.stack?.map((item) => <li class="chip">{item}</li>)}
@@ -83,27 +77,21 @@ const clockLocale = localeTags[lang].bcp47;
       </div>
     )}
 
-    {hasItems(companyNames) && (
-      <div class="tile span-2" data-enter style="--i:4" data-tilt>
-        <p class="label">{t('tile.companies')}</p>
-        <div class="tile-body">
-          <ol class="path">
-            {companyNames.map((name, i) => (
-              <li class="step">
-                {i > 0 && <span class="arrow" aria-hidden="true">→</span>}
-                <span class:list={['company-name', name === currentCompany && 'step-current']}>{name}</span>
-              </li>
-            ))}
-          </ol>
-          <p class="muted">
-            {fill(t('tile.companiesMeta'), { n: companyNames.length, start: startYear })}
-          </p>
-        </div>
+    {hasItems(industries) && (
+      <div class="tile column column-spread span-4" data-enter style="--i:4" data-tilt>
+        <p class="label">{t('tile.industries')}</p>
+        <ol class="path">
+          {industries.map((name) => (
+            <li class="step">
+              <span class:list={{ 'current': name === currentIndustry }}>{name}</span>
+            </li>
+          ))}
+        </ol>
       </div>
     )}
 
     {hasItems(site?.focus) && (
-      <div class="tile span-2" data-enter style="--i:5" data-tilt>
+      <div class="tile column column-spread span-4" data-enter style="--i:5" data-tilt>
         <p class="label">{t('tile.focus')}</p>
         <ul class="rows">
           {site?.focus?.map((item) => (
@@ -117,13 +105,13 @@ const clockLocale = localeTags[lang].bcp47;
     )}
 
     {site?.ai && (
-      <div class="tile tile--lime span-2" data-enter style="--i:6" data-tilt>
+      <div class="tile column column-spread tile--lime span-4" data-enter style="--i:6" data-tilt>
         <p class="label">{t('tile.ai')}</p>
         <p class="ai-text">{site.ai}</p>
       </div>
     )}
 
-    <div class="tile span-2" data-enter style="--i:7" data-tilt>
+    <div class="tile column column-spread span-4" data-enter style="--i:7" data-tilt>
       <p class="label">{t('tile.location')}</p>
       <div class="tile-body">
         <p class="clock" data-clock={clockLocale}>
@@ -136,7 +124,7 @@ const clockLocale = localeTags[lang].bcp47;
     </div>
 
     {hasItems(education) && (
-      <div class="tile span-2" data-enter style="--i:8" data-tilt>
+      <div class="tile column column-spread span-4" data-enter style="--i:8" data-tilt>
         <p class="label">{t('tile.education')}</p>
         <ul class="entries">
           {education.map((e) => (
@@ -165,7 +153,7 @@ const clockLocale = localeTags[lang].bcp47;
     )}
 
     {hasItems(languages) && (
-      <div class="tile span-2" data-enter style="--i:9" data-tilt>
+      <div class="tile column column-spread span-4" data-enter style="--i:9" data-tilt>
         <p class="label">{t('tile.languages')}</p>
         <ul class="entries">
           {languages.map((l) => (
@@ -226,6 +214,50 @@ const clockLocale = localeTags[lang].bcp47;
   }
 </script>
 
+<script>
+  // Cursor tilt for the hero tiles: fine pointers only, no reduced motion, max 4deg.
+  // Sets --tilt-x / --tilt-y on the [data-tilt] tile under the pointer; the CSS below applies them.
+  const fine = matchMedia('(pointer: fine)').matches;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (fine && !calm) {
+    const MAX = 4;
+    let current: HTMLElement | null = null;
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    const reset = (el: HTMLElement | null) => {
+      el?.style.removeProperty('--tilt-x');
+      el?.style.removeProperty('--tilt-y');
+    };
+    const apply = () => {
+      frame = 0;
+      if (!current) return;
+      const r = current.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, ((x - r.left) / r.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((y - r.top) / r.height - 0.5) * 2));
+      const max = Number(current.dataset.tilt) || MAX;
+      current.style.setProperty('--tilt-x', `${(-ny * max).toFixed(2)}deg`);
+      current.style.setProperty('--tilt-y', `${(nx * max).toFixed(2)}deg`);
+    };
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>('[data-tilt]') ?? null;
+      if (el !== current) {
+        reset(current);
+        current = el;
+      }
+      if (!current) return;
+      x = e.clientX;
+      y = e.clientY;
+      if (!frame) frame = requestAnimationFrame(apply);
+    });
+    document.documentElement.addEventListener('pointerleave', () => {
+      reset(current);
+      current = null;
+    });
+  }
+</script>
+
 <style>
   .hero {
     display: grid;
@@ -233,8 +265,6 @@ const clockLocale = localeTags[lang].bcp47;
     padding-block: var(--space-12) var(--space-16);
   }
 
-  /* Giant name. Its gradient lives on an inner span: .gradient-text runs its own
-     animation, which would clash with the [data-enter] animation on the h1. */
   .name {
     font-size: var(--fs-giant);
     font-weight: 800;
@@ -251,27 +281,23 @@ const clockLocale = localeTags[lang].bcp47;
     display: block;
   }
 
-  /* Intro tile. The tile is a flex column: the tagline's auto top margin pins it to the bottom. */
-  /* 26px at 375px wide, 50px (the cap) from about 1270px up */
   .intro-text {
-    font-size: clamp(1.625rem, 1rem + 2.65vw, 3.125rem);
+    font-size: var(--fs-title);
     font-weight: 600;
     line-height: 1.05;
     letter-spacing: -0.035em;
     overflow-wrap: anywhere;
   }
 
-  /* Headline + tagline stay one block, pushed to the bottom like every other tile's content */
   .intro-copy {
     display: grid;
     gap: var(--space-3);
   }
 
-  /* Role: sits after the name in the h1, in --fg (no gradient; .name-fill holds the gradient) */
   .role {
     display: block;
     color: var(--fg);
-    font-size: clamp(1.375rem, 1rem + 1.6vw, 2.5rem);
+    font-size: var(--fs-subtitle);
     font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.05;
@@ -283,9 +309,6 @@ const clockLocale = localeTags[lang].bcp47;
     display: none;
   }
 
-  /* Wide screens: the title sits to the right of the name. align-items: last baseline lines up
-     the title's last line with the baseline of "Rivero.", so the two-line title hangs off the
-     name's bottom line rather than its top or centre. */
   @media (width >= 64rem) {
     .name {
       display: flex;
@@ -297,7 +320,6 @@ const clockLocale = localeTags[lang].bcp47;
     .role {
       margin-top: 0;
       text-align: right;
-      font-size: clamp(2rem, 1rem + 1.6vw, 2.5rem);
     }
 
     .role-br {
@@ -307,7 +329,7 @@ const clockLocale = localeTags[lang].bcp47;
 
   .now-text,
   .ai-text {
-    font-size: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+    font-size: var(--fs-lead);
     font-weight: 600;
     line-height: 1.15;
     letter-spacing: -0.02em;
@@ -320,43 +342,37 @@ const clockLocale = localeTags[lang].bcp47;
     min-width: 0;
   }
 
-  /* Stack chips inherit .chip-list from global styles */
-
-  /* Companies: names with arrows, current one as a lime pill */
   .path {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0;
     list-style: none;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-base);
     font-weight: 700;
     line-height: 1.3;
   }
 
-  /* Each step is "→ Name" on one line, so an arrow never ends a line */
   .step {
     display: inline-flex;
     align-items: center;
     white-space: nowrap;
+    margin-right: var(--space-2);
+
+    .current {
+      padding: 0.2em 0.6em;
+      border-radius: var(--radius-full);
+      background: var(--lime);
+      color: var(--on-lime);
+    }
+  
+    &:not(:first-child)::before {
+      content: "→";
+      margin-inline-end: var(--space-2);
+      color: var(--accent);
+    }
   }
 
-  .company-name {
-    padding: 0.15em 0.45em;
-    border-radius: var(--radius-full);
-  }
-
-  .step-current {
-    background: var(--lime);
-    color: var(--on-lime);
-  }
-
-  .arrow {
-    margin-inline-end: 0.35em;
-    color: var(--accent);
-  }
-
-  /* Focus: title left, detail right, thin dividers */
   .rows,
   .entries {
     display: grid;
@@ -370,7 +386,7 @@ const clockLocale = localeTags[lang].bcp47;
     align-items: baseline;
     justify-content: space-between;
     gap: 0 var(--space-3);
-    padding-block: 0.35rem;
+    padding-block: var(--space-1);
     border-top: 1px solid var(--border);
   }
 
@@ -388,10 +404,9 @@ const clockLocale = localeTags[lang].bcp47;
     text-align: right;
   }
 
-  /* Clock */
   .clock {
     font-family: var(--font-mono);
-    font-size: clamp(2.5rem, 2rem + 2vw, 3.5rem);
+    font-size: var(--fs-stat);
     font-weight: 700;
     letter-spacing: -0.04em;
     line-height: 1;
@@ -405,17 +420,28 @@ const clockLocale = localeTags[lang].bcp47;
     vertical-align: 0.9em;
   }
 
-  /* Education and languages */
   .entries {
     gap: var(--space-3);
   }
 
   .entry-title {
-    font-size: 1.25rem;
+    font-size: var(--fs-lg);
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.01em;
     overflow-wrap: anywhere;
   }
 
+  @media (width >= 48rem) and (width < 64rem) {
+    .tile.span-4 {
+      min-height: 200px;
+    }
+  }
+
+  @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    [data-tilt] {
+      transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+      will-change: transform;
+    }
+  }
 </style>

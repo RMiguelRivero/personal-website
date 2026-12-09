@@ -73,18 +73,6 @@ export interface Language {
   language?: string;
   fluency?: string;
 }
-export interface Project {
-  name?: string;
-  description?: string;
-  highlights?: string[];
-  keywords?: string[];
-  startDate?: string;
-  endDate?: string;
-  url?: string;
-  roles?: string[];
-  entity?: string;
-  type?: string;
-}
 /** Site-only copy for the home tiles (`x-site` in the resume JSON). */
 export interface SiteCopy {
   headline?: string;
@@ -107,7 +95,6 @@ export interface Resume {
   languages?: Language[];
   interests?: unknown[];
   references?: unknown[];
-  projects?: Project[];
   meta?: { canonical?: string; version?: string; lastModified?: string };
 }
 
@@ -154,8 +141,8 @@ export const hasItems = <T>(list?: T[]): list is T[] => Array.isArray(list) && l
 export const shortCompanyName = (name = '') => name.split(' - ')[0].replace(/ Ltd$/, '').trim();
 
 /**
- * Distinct companies, oldest first, as shown in the "Where I've worked" tile and counted in the
- * Experience caption. Casumo has two roles; it appears once, at its first start date.
+ * Distinct companies, oldest first, as counted in the Experience caption. Casumo has two roles; it
+ * appears once, at its first start date.
  */
 export const distinctCompanies = (work: Work[]): string[] => {
   const chronological = work
@@ -167,4 +154,20 @@ export const distinctCompanies = (work: Work[]): string[] => {
     if (!names.includes(name)) names.push(name);
   }
   return names;
+};
+
+/**
+ * Distinct industries, oldest first, as shown in the "Industries" tile. An industry appears once,
+ * at its first start date (iGaming covers Casumo and GiG). Roles without an industry are skipped.
+ */
+export const distinctIndustries = (work: Work[]): string[] => {
+  const chronological = work
+    .filter((w) => w.industry && w.startDate)
+    .sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? ''));
+  const industries: string[] = [];
+  for (const w of chronological) {
+    const industry = (w.industry ?? '').trim();
+    if (industry && !industries.includes(industry)) industries.push(industry);
+  }
+  return industries;
 };

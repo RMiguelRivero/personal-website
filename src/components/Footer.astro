@@ -39,12 +39,7 @@ const builtItems = t('footer.built').split(' · ');
     gap: var(--space-2) var(--space-6);
     padding-block: var(--space-6) var(--space-12);
   }
-  /*
-   * Items are never broken; the row wraps only between items. A separator
-   * is drawn in the column gap to the left of every item after the first.
-   * An item that starts a wrapped line would show its dot at the line start,
-   * so that dot is pushed fully outside the list and clipped by overflow.
-   */
+  
   .meta {
     list-style: none;
     margin: 0;

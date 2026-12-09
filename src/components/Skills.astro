@@ -15,10 +15,10 @@ const isAiGroup = (name = '') => /\b(AI|IA)\b/.test(name);
 ---
 
 <Section id="skills" title={t('section.skills')}>
-  <div class="skills">
+  <div class="bento skills">
     {
       items.map((group) => (
-        <div class:list={['tile', isAiGroup(group.name) && 'tile--lime']} data-reveal>
+        <div class:list={['tile', 'column', 'span-4', isAiGroup(group.name) && 'tile--lime']} data-reveal>
           <h3 class="label">{group.name}</h3>
           <ul class="chip-list">
             {group.keywords?.map((keyword) => (
@@ -32,43 +32,16 @@ const isAiGroup = (name = '') => /\b(AI|IA)\b/.test(name);
 </Section>
 
 <style>
-  /* Tiles size to their content. Rows stretch so tiles in one row share a height. */
-  .skills {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
-    gap: var(--bento-gap);
-  }
-
-  /* 7 groups: 3 + 3 + 1 on desktop, 2 + 2 + 2 + 1 on tablet. A lone last tile takes the whole
-     row, so there is no hole. The nth-child rules keep this correct for any group count. */
+  
   @media (width >= 48rem) and (width < 64rem) {
-    .skills {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .skills > .tile:last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
   }
 
   @media (width >= 64rem) {
-    .skills {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
     .skills > .tile:last-child:nth-child(3n + 1) {
       grid-column: 1 / -1;
     }
-  }
-
-  /* Stack from the top: label, then chips right under it. Rows still share a height, so the
-     spare space collects at the bottom of the shorter tiles. */
-  .skills .tile {
-    justify-content: flex-start;
-    gap: var(--space-4);
-  }
-
-  /* Chips on the lime tile: translucent dark, so they stay readable on lime */
-  .tile--lime {
-    --chip: color-mix(in oklab, var(--on-lime) 14%, transparent);
   }
 </style>

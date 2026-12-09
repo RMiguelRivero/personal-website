@@ -19,8 +19,8 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
 ---
 
 <Section id="contact" title={t('section.contact')}>
-  <div class="wrap">
-    <div class="tile tile--pink cta" data-reveal>
+  <div class="bento">
+    <div class="tile column column-spread span-5 tile--pink cta" data-reveal>
       <p class="cta-title">{t('contact.cta')}</p>
       <div class="cta-body">
         <p class="lede">
@@ -42,7 +42,7 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
       </div>
     </div>
 
-    <form class="tile form-tile" method="post" action={`/api/contact?lang=${lang}`} data-contact-form data-offline={t('contact.error.network')} data-reveal>
+    <form class="tile tile--static span-7 form-tile" method="post" action={`/api/contact?lang=${lang}`} data-contact-form data-offline={t('contact.error.network')} data-reveal>
       <fieldset class="fields">
         <div class="field">
           <label for="name">{t('contact.name')}</label>
@@ -138,17 +138,7 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
 </script>
 
 <style>
-  .wrap {
-    display: grid;
-    gap: var(--bento-gap);
-
-    @media (width >= 64rem) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-      align-items: stretch;
-    }
-  }
-
-  /* Pink "Let's talk" tile: title on top, lede and profile links at the bottom */
+  
   .cta {
     min-height: 280px;
     gap: var(--space-8);
@@ -157,7 +147,7 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
   }
 
   .cta-title {
-    font-size: clamp(3.25rem, 1.6rem + 6vw, 5.25rem);
+    font-size: var(--fs-display);
     font-weight: 800;
     letter-spacing: -0.035em;
     word-spacing: 0.08em;
@@ -199,8 +189,6 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
     text-decoration-thickness: 3px;
   }
 
-  /* GitHub is secondary (D4, D16). Opacity would drop the pink tile below AA, so the muted tile
-     text colour does the dimming instead. */
   .link.is-secondary {
     color: var(--fg-muted);
   }
@@ -209,8 +197,6 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
     display: inline-flex;
   }
 
-  /* Links in the pink lede: the global a:hover turns them lime (about 1.3:1 on pink in dark).
-     Keep the text colour; the underline is the affordance. */
   .lede a {
     text-decoration: underline;
   }
@@ -221,7 +207,6 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
     text-decoration-color: currentColor;
   }
 
-  /* Form tile: grid layout, and no hover lift so typing never moves the form. */
   .form-tile {
     display: grid;
     align-content: start;
@@ -231,13 +216,6 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
     @media (width >= 40rem) { grid-template-columns: 1fr 1fr; }
   }
 
-  .form-tile:hover {
-    translate: none;
-    box-shadow: none;
-    border-color: var(--border);
-  }
-
-  /* Only groups the controls so they can be disabled together; it has no box of its own. */
   .fields {
     display: contents;
   }
@@ -306,7 +284,6 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
     [data-state='loading'] & { display: inline-block; }
   }
 
-  /* Both labels are in the HTML; CSS shows the right one. */
   .submit {
     & .sending { display: none; }
 
@@ -316,7 +293,6 @@ const links = profiles.filter((p) => p.url && rank(p) >= 0).sort((a, b) => rank(
     }
   }
 
-  /* Only visible when the URL ends in #sent or #error-<code> (no-JS fallback after a post). */
   .notice {
     display: none;
     font-size: var(--fs-sm);
