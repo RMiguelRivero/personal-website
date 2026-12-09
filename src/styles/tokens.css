@@ -1,8 +1,4 @@
-/* ==========================================================================
-   Design tokens: bento redesign. Light/dark via light-dark() + color-scheme.
-   Dark is the default (also without JS); data-theme="light" on <html> switches
-   it (set by the inline script in Layout.astro, saved in localStorage).
-   ========================================================================== */
+
 @font-face {
   font-family: "Inter Tight";
   font-style: normal;
@@ -17,23 +13,27 @@
 :root {
   color-scheme: dark;
 
-  /* Typography */
   --font-sans:
     "Inter Tight", "Helvetica Neue", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
   --fs-base: 1rem;
-  --fs-lg: clamp(1.125rem, 1rem + 0.4vw, 1.25rem);
-  /* The giant hero name: 220px on desktop */
-  --fs-giant: clamp(3.5rem, 0.5rem + 16vw, 13.75rem);
-  /* Section headings: 96px on desktop */
-  --fs-section: clamp(2.75rem, 1rem + 7.5vw, 6rem);
+  
+  --fs-lg: 1.125rem; 
+  --fs-lead: 1.25rem; 
+  --fs-subtitle: 1.375rem; 
+  --fs-heading: 1.5rem; 
+  --fs-heading-lg: 1.75rem; 
+  --fs-title: 1.625rem; 
+  --fs-stat: 2.5rem; 
+  --fs-section: 2.75rem; 
+  --fs-display: 3.25rem; 
+  --fs-giant: 4.25rem; 
   --lh-tight: 1.05;
   --lh-body: 1.6;
   --tracking-tight: -0.035em;
 
-  /* Spacing (4px base) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -44,9 +44,9 @@
   --space-16: 4rem;
   --space-section: clamp(4rem, 2.5rem + 6vw, 7rem);
 
-  /* Layout */
   --container: 72rem;
   --gutter: clamp(1rem, 0.5rem + 3vw, 2.5rem);
+  --header-h: 4.25rem;
   --radius-sm: 0.5rem;
   --radius: 1rem;
   --radius-tile: 28px;
@@ -54,75 +54,61 @@
   --tile-pad: 26px;
   --bento-gap: 16px;
 
-  /* Base colours, defined once in oklch. Every other colour below is derived from these three
-     with relative colour syntax (oklch(from <base> l c h) with calc()), so a variant is a
-     lightness / chroma / hue offset, not a second hex value. sRGB equivalents in comments.
-     Contrast ratios were computed with a script (oklch -> sRGB -> WCAG relative luminance). */
-  --lime: oklch(0.929 0.221 124.44); /* #c8ff2e */
-  --pink-base: oklch(0.743 0.214 339.8); /* #ff6bd6, the dark-theme pink */
-  --neutral: oklch(0.954 0.011 95.2); /* #f2f0e8, warm cream: the light-theme page colour */
+  --lime: oklch(0.929 0.221 124.44); 
+  --pink-base: oklch(0.743 0.214 339.8); 
+  --neutral: oklch(0.954 0.011 95.2); 
 
-  /* Brand accents. Text on them is always --on-lime / --on-pink. */
-  --on-lime: oklch(from var(--neutral) calc(l - 0.8) 0 h); /* #0c0c0c, 16.6:1 on lime */
-  /* Light theme pink: lighter and softer (#ff8cdd) */
+  --on-lime: oklch(from var(--neutral) calc(l - 0.8) 0 h); 
+  
   --pink: light-dark(
     oklch(from var(--pink-base) calc(l + 0.049) calc(c * 0.79) h),
     var(--pink-base)
   );
   --on-pink: oklch(
     from var(--pink-base) calc(l - 0.593) calc(c * 0.31) calc(h - 5.4)
-  ); /* #1a0016, 7.9:1 on dark pink, 9.5:1 on light pink */
-  /* Secondary text on lime / pink tiles (applied as --fg-muted inside .tile--lime / .tile--pink) */
+  ); 
+  
   --on-lime-muted: oklch(
     from var(--lime) calc(l - 0.605) calc(c * 0.36) h
-  ); /* #2b3a01, 10.4:1 on lime */
+  ); 
   --on-pink-muted: oklch(
     from var(--pink-base) calc(l - 0.456) calc(c * 0.51) h
-  ); /* #4b0b3b, 5.9:1 on dark pink, 7.2:1 on light pink */
+  ); 
 
-  /* Surfaces: the neutral is the light page colour; the others are offsets from it. Dark ones
-     have zero chroma (pure greys). */
   --bg: light-dark(
     var(--neutral),
     oklch(from var(--neutral) calc(l - 0.8) 0 h)
-  ); /* #f2f0e8 / #0c0c0c */
+  ); 
   --tile: light-dark(
     oklch(from var(--neutral) 1 0 h),
     oklch(from var(--neutral) calc(l - 0.749) 0 h)
-  ); /* #fff / #171717 */
+  ); 
   --chip: light-dark(
     oklch(from var(--neutral) calc(l - 0.009) calc(c * 1.1) h),
     oklch(from var(--neutral) calc(l - 0.702) 0 h)
-  ); /* #efede4 / #222 */
+  ); 
   --border: light-dark(
     oklch(from var(--neutral) calc(l - 0.051) calc(c * 1.45) h),
     oklch(from var(--neutral) calc(l - 0.685) 0 h)
-  ); /* #e2dfd3 / #262626 */
+  ); 
   --border-strong: light-dark(
     oklch(from var(--neutral) calc(l - 0.119) calc(c * 1.9) h),
     oklch(from var(--neutral) calc(l - 0.606) 0 h)
-  ); /* #cdc9ba / #3a3a3a */
+  ); 
   --input-bg: light-dark(
     oklch(from var(--neutral) calc(l + 0.028) calc(c * 0.64) h),
     oklch(from var(--neutral) calc(l - 0.79) 0 h)
-  ); /* #faf9f4 / #0e0e0e */
+  ); 
 
-  /* Text. Contrast (WCAG AA needs 4.5:1 for normal text), measured:
-     dark:  --fg on bg 17.8, tile 16.2, chip 14.4 · --fg-muted on bg 6.9, tile 6.3, chip 5.6 ·
-            --accent (lime) on bg 16.6, tile 15.2, chip 13.5
-     light: --fg on bg 16.5, tile 18.9, chip 16.1 · --fg-muted on bg 4.7, tile 5.4, chip 4.6 ·
-            --accent (olive) on bg 4.9, tile 5.6, chip 4.7 */
   --fg: light-dark(
     oklch(from var(--neutral) calc(l - 0.776) 0 h),
     oklch(from var(--neutral) calc(l + 0.012) calc(c * 0.45) calc(h + 11))
-  ); /* #111 / #f4f4f0 */
+  ); 
   --fg-muted: light-dark(
     oklch(from var(--neutral) calc(l - 0.429) calc(c * 1.27) h),
     oklch(from var(--neutral) calc(l - 0.27) calc(c * 1.1) calc(h + 11))
-  ); /* #6d6a61 / #9a9a92 */
-  /* Small accent text (mono labels, wordmark dot, current-nav underline).
-     Lime in dark; in light an olive (#4f7301) derived from lime, because lime text on cream
-     fails contrast (1.2:1). */
+  ); 
+  
   --accent: light-dark(
     oklch(from var(--lime) calc(l - 0.42) calc(c * 0.6) calc(h + 3.6)),
     var(--lime)
@@ -130,8 +116,6 @@
   --success: light-dark(#047857, #6ee7b7);
   --danger: light-dark(#b91c1c, #fca5a5);
 
-  /* Gradient name (.gradient-text): lime -> fg in dark, black -> olive in light.
-     Large text, 3:1 needed: dark stops 16.6 / 17.8 on bg; light #0c0c0c 17.1, olive #5d8a03 3.6 */
   --grad-from: light-dark(oklch(from var(--neutral) calc(l - 0.8) 0 h), var(--lime));
   --grad-to: light-dark(
     oklch(from var(--lime) calc(l - 0.35) calc(c * 0.69) calc(h + 4.5)),
@@ -144,17 +128,47 @@
   );
   --blur: saturate(160%) blur(16px);
 
-  /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 240ms;
+}
 
-  /* Legacy per-section tints used by older components (SkillCloud etc.): collapsed to the two
-     brand accents. Prefer --accent / --pink in new code. */
-  --tint-blue: var(--accent);
-  --tint-green: var(--accent);
-  --tint-yellow: var(--accent);
-  --tint-red: var(--pink);
-  --tint-purple: var(--pink);
+@media (width >= 48rem) {
+  :root {
+    --fs-lg: 1.25rem;
+    --fs-lead: 1.375rem;
+    --fs-subtitle: 1.75rem;
+    --fs-heading: 1.75rem;
+    --fs-heading-lg: 2.25rem;
+    --fs-title: 2.25rem;
+    --fs-stat: 3rem;
+    --fs-section: 4.5rem;
+    --fs-display: 4.5rem;
+    --fs-giant: 8rem;
+  }
+}
+
+@media (width >= 64rem) {
+  :root {
+    --fs-lead: 1.5rem;
+    --fs-subtitle: 2rem;
+    --fs-heading: 1.875rem;
+    --fs-heading-lg: 2.5rem;
+    --fs-title: 2.625rem;
+    --fs-stat: 3.25rem;
+    --fs-section: 6rem;
+    --fs-display: 5.25rem;
+    --fs-giant: 10.75rem;
+  }
+}
+
+@media (width >= 80rem) {
+  :root {
+    --fs-lead: 1.75rem;
+    --fs-subtitle: 2.5rem;
+    --fs-title: 3.125rem;
+    --fs-stat: 3.5rem;
+    --fs-giant: 13.75rem;
+  }
 }
 
 :root[data-theme="light"] {

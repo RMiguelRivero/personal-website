@@ -132,7 +132,6 @@ const caption = fill(t('experience.caption'), {
     list-style: none;
   }
 
-  /* Phones: the date block sits above its card, not sticky */
   .job {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -163,31 +162,52 @@ const caption = fill(t('experience.caption'), {
       gap: var(--space-6);
       align-items: start;
     }
-    /* Date column stays in view while its card scrolls past */
+    
     .when {
       position: sticky;
-      top: 6rem;
-      padding-top: 1.75rem;
+      top: calc(var(--header-h) + var(--space-6));
+      padding-top: var(--space-6);
     }
   }
 
   @media (width >= 64rem) {
     .job {
-      grid-template-columns: 200px minmax(0, 1fr);
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .when {
+      grid-column: span 2;
+    }
+    .job-card {
+      grid-column: span 10;
     }
   }
 
-  /* ----- Card ----- */
-  /* .tile is a flex column; a details element needs block layout */
-  .job-card {
-    display: block;
+  .jobs {
+    interpolate-size: allow-keywords;
+  }
+
+  .job-card::details-content {
+    block-size: 0;
+    overflow: clip;
+  }
+
+  .job-card[open]::details-content {
+    block-size: auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .job-card::details-content {
+      transition:
+        block-size 420ms var(--ease-out),
+        content-visibility 420ms allow-discrete;
+    }
   }
 
   .job-summary {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-6);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-6);
+    align-items: start;
     cursor: pointer;
     list-style: none;
     border-radius: var(--radius-sm);
@@ -200,43 +220,61 @@ const caption = fill(t('experience.caption'), {
   }
 
   .job-text {
-    display: block;
-    min-width: 0;
+    display: contents;
   }
 
   .company {
-    font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
-  }
-  .job-card[open] .company {
-    font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem);
+    grid-column: 1;
+    grid-row: 1;
+    font-size: var(--fs-heading);
   }
 
   .role {
+    grid-column: 1;
+    grid-row: 2;
     display: block;
-    margin-top: 0.25rem;
-    font-size: 1.25rem;
+    margin-top: var(--space-1);
+    
+    font-size: min(var(--fs-lead), 1.5rem);
     font-weight: 700;
     line-height: 1.25;
   }
 
   .one-liner {
+    grid-column: 1 / -1;
+    grid-row: 3;
     display: block;
-    max-width: 60ch;
-    margin-top: 0.375rem;
+    margin-top: var(--space-2);
     color: var(--fg-muted);
     line-height: 1.5;
   }
+  
   .job-card[open] .one-liner {
-    display: none;
+    block-size: 0;
+    margin-top: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .one-liner {
+      overflow: clip;
+      transition:
+        block-size 420ms var(--ease-out),
+        margin-top 420ms var(--ease-out),
+        opacity 420ms var(--ease-out),
+        visibility 420ms allow-discrete;
+    }
   }
 
   .plus-icon {
-    margin-top: 0.25rem;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: var(--space-1);
   }
 
-  /* ----- Expanded content ----- */
   .job-body {
-    margin-top: var(--space-6);
+    padding-top: var(--space-6);
   }
 
   .meta {
@@ -258,8 +296,8 @@ const caption = fill(t('experience.caption'), {
 
   .highlights li {
     position: relative;
-    padding-inline-start: 1.5rem;
-    font-size: 0.9375rem;
+    padding-inline-start: var(--space-6);
+    font-size: var(--fs-base);
     line-height: 1.5;
   }
   .highlights li::before {

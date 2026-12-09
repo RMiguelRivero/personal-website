@@ -79,47 +79,5 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
     <Analytics />
     <SpeedInsights />
 
-    <!-- Cursor tilt for [data-tilt] elements: fine pointers only, no reduced motion, max 4deg -->
-    <script>
-      const fine = matchMedia('(pointer: fine)').matches;
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (fine && !calm) {
-        const MAX = 4;
-        let current: HTMLElement | null = null;
-        let frame = 0;
-        let x = 0;
-        let y = 0;
-        const reset = (el: HTMLElement | null) => {
-          el?.style.removeProperty('--tilt-x');
-          el?.style.removeProperty('--tilt-y');
-        };
-        const apply = () => {
-          frame = 0;
-          if (!current) return;
-          const r = current.getBoundingClientRect();
-          const nx = Math.max(-1, Math.min(1, ((x - r.left) / r.width - 0.5) * 2));
-          const ny = Math.max(-1, Math.min(1, ((y - r.top) / r.height - 0.5) * 2));
-          const max = Number(current.dataset.tilt) || MAX;
-          current.style.setProperty('--tilt-x', `${(-ny * max).toFixed(2)}deg`);
-          current.style.setProperty('--tilt-y', `${(nx * max).toFixed(2)}deg`);
-        };
-        document.addEventListener('pointermove', (e) => {
-          if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-          const el = (e.target as Element | null)?.closest<HTMLElement>('[data-tilt]') ?? null;
-          if (el !== current) {
-            reset(current);
-            current = el;
-          }
-          if (!current) return;
-          x = e.clientX;
-          y = e.clientY;
-          if (!frame) frame = requestAnimationFrame(apply);
-        });
-        document.documentElement.addEventListener('pointerleave', () => {
-          reset(current);
-          current = null;
-        });
-      }
-    </script>
   </body>
 </html>

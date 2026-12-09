@@ -18,6 +18,8 @@ pnpm dev
 
 Edit the resume in [`src/data/resume.en.json`](src/data/resume.en.json) and [`src/data/resume.es.json`](src/data/resume.es.json). Each language has its own file, and both follow the [JSON Resume v1.0.0 schema](https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json).
 
+The hero tiles read the short copy in the `x-site` block of each file (headline, tagline, current highlights, focus areas, AI note, location, stack). The "Where I've worked" tile is built from each job's `industry`, oldest first, and the current job's industry is highlighted.
+
 ## Contact form
 
 The form posts to `/api/contact`, which sends the message through Resend with a small client in [`src/lib/resend.ts`](src/lib/resend.ts).
@@ -61,22 +63,21 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
 ├── .vscode/                  # Biome as formatter, format on save
 ├── public/
 │   ├── favicon.ico, favicon.svg, apple-touch-icon.png   # made from the GitHub avatar
-│   └── avatar.png            # header badge
+│   └── fonts/                # self-hosted Inter Tight (inter-tight-latin.woff2) + its OFL licence
 └── src/
     ├── data/resume.{en,es}.json  # ← edit me (one per locale)
     ├── i18n/ui.ts            # UI strings per locale + helpers
     ├── lib/
-    │   ├── resume.ts         # JSON Resume types + date helpers
+    │   ├── resume.ts         # JSON Resume types, date helpers, company and industry lists
     │   ├── icons.ts          # name → Simple Icons inline SVG (server-side)
-    │   ├── skillCloud.ts     # hero word cloud: skills weighted by recency
+    │   ├── contactErrors.ts  # contact form error codes, shared by the page and the endpoint
     │   └── resend.ts         # minimal Resend API client (fetch, no SDK)
     ├── styles/
     │   ├── tokens.css        # custom properties, light-dark() palette
-    │   └── global.css        # native nesting, cards, scroll-driven animations, view transition
+    │   └── global.css        # native nesting, tiles + 12-column bento grid, scroll-driven animations, view transition
     ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
-    ├── components/           # ResumePage (body shared by / and /es/), Header, Hero, SkillCloud,
-    │                         # Section, Work, Projects, Education, Skills, Languages,
-    │                         # Certificates, Contact, Footer
+    ├── components/           # ResumePage (body shared by / and /es/), Header, Hero (bento tiles),
+    │                         # Section, Work, Skills, Contact, Footer, BackToTop
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/

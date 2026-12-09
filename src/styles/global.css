@@ -1,39 +1,5 @@
 @import "./tokens.css";
 
-/* ==========================================================================
-   FOUNDATION API (bento redesign). Also documented in redesign.md.
-
-   Tiles
-     .tile              rounded 28px card: --tile bg, 1px border, 26px padding, flex column,
-                        space-between. Lifts on hover.
-     .tile--lime        lime fill, dark text, no border (--fg-muted is re-pointed to a dark tone inside)
-     .tile--pink        pink fill, dark text, no border
-     .label             mono 12px uppercase caption, --accent colour (dimmed dark on lime/pink tiles)
-     .muted             secondary text colour (follows the tile it sits in)
-     .chip-list > .chip pill chips on --chip (use <ul class="chip-list"><li class="chip">)
-     .btn               lime filled pill (inverts to a dark pill inside lime/pink tiles)
-     .gradient-text     lime -> fg gradient on text, slowly shifting (black -> olive in light)
-     .plus-icon         46px circle with a +; rotates 45deg when inside <details[open]>
-
-   Bento grid
-     .bento             6 columns (>= 64rem), 2 columns (>= 48rem), 1 column on phones; 16px gap;
-                        200px rows on desktop, auto elsewhere
-     .span-2 .span-3 .span-4 .span-6 .row-2   column / row spans, desktop (>= 64rem).
-                        On tablet span-3/4/6 take the full 2 columns, span-2 takes one.
-
-   Motion (all off under prefers-reduced-motion)
-     [data-enter]       fade/slide in on load. Stagger with style="--i:N" (45ms steps).
-                        The h1 slides only (no fade), so the name is visible at once.
-     [data-reveal]      fade/slide in on scroll (scroll-driven; "scale" variant)
-     [data-tilt]        tilts up to 4deg toward the cursor (fine pointers only; script in Layout)
-     Do not put data-enter and data-reveal on the same element: both use `animation`.
-   Tokens: see tokens.css (--bg --tile --chip --border --fg --fg-muted --accent --lime --pink
-   --on-lime --on-pink --font-mono --fs-giant --fs-section --radius-tile --bento-gap).
-   ========================================================================== */
-
-/* ==========================================================================
-   Reset & base
-   ========================================================================== */
 *,
 *::before,
 *::after {
@@ -44,7 +10,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: calc(var(--header-h) + var(--space-3));
   hanging-punctuation: first last;
 
   @media (prefers-reduced-motion: reduce) {
@@ -146,9 +112,6 @@ a {
   }
 }
 
-/* ==========================================================================
-   Layout primitives
-   ========================================================================== */
 .container {
   width: min(100% - 2 * var(--gutter), var(--container));
   margin-inline: auto;
@@ -158,7 +121,6 @@ a {
   padding-block: var(--space-section) 0;
 }
 
-/* Big section heading (the layout around it lives in Section.astro) */
 .section-title {
   font-weight: 800;
   font-size: var(--fs-section);
@@ -170,10 +132,9 @@ a {
   color: var(--fg-muted);
 }
 
-/* Mono caption: tile titles and section captions */
 .label {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -181,15 +142,8 @@ a {
   color: var(--accent);
 }
 
-/* ==========================================================================
-   Tiles
-   ========================================================================== */
 .tile {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-4);
   min-width: 0;
   padding: var(--tile-pad);
   border-radius: var(--radius-tile);
@@ -212,10 +166,20 @@ a {
   }
 }
 
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.column-spread {
+  justify-content: space-between;
+}
+
 .tile--lime,
 .tile--pink {
   border-color: transparent;
-  --chip: rgb(12 12 12 / 0.13);
+  --chip: color-mix(in oklab, var(--on-lime) 13%, transparent);
 
   &:hover {
     border-color: transparent;
@@ -235,40 +199,27 @@ a {
   background: var(--lime);
   color: var(--on-lime);
   --fg-muted: var(--on-lime-muted);
-  --border-strong: rgb(12 12 12 / 0.3);
+  --border-strong: color-mix(in oklab, var(--on-lime) 30%, transparent);
 }
 
 .tile--pink {
   background: var(--pink);
   color: var(--on-pink);
   --fg-muted: var(--on-pink-muted);
-  --border-strong: rgb(26 0 22 / 0.3);
+  --border-strong: color-mix(in oklab, var(--on-pink) 30%, transparent);
 }
 
-/* Cursor tilt: the script in Layout.astro sets --tilt-x / --tilt-y on [data-tilt] elements */
-@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-tilt] {
-    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-    transition: transform 300ms var(--ease-out);
-    will-change: transform;
-  }
-  .tile[data-tilt] {
-    transition:
-      translate var(--dur) var(--ease-out),
-      box-shadow var(--dur) var(--ease-out),
-      border-color var(--dur) var(--ease-out),
-      transform 300ms var(--ease-out);
-  }
+.tile--static:hover {
+  translate: none;
+  box-shadow: none;
+  border-color: var(--border);
 }
 
-/* ==========================================================================
-   Chips, buttons
-   ========================================================================== */
 .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px 13px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-full);
   border: 0;
   background: var(--chip);
@@ -326,17 +277,6 @@ a {
   }
 }
 
-/* Inside lime / pink tiles the primary button turns dark so it stays visible */
-.tile--lime .btn {
-  --_bg: #0c0c0c;
-  --_fg: var(--lime);
-}
-.tile--pink .btn {
-  --_bg: #0c0c0c;
-  --_fg: var(--pink);
-}
-
-/* + icon for <summary>. Rotates to an x when the parent <details> is open. */
 .plus-icon {
   flex: none;
   width: 46px;
@@ -355,7 +295,6 @@ details[open] .plus-icon {
   rotate: 45deg;
 }
 
-/* Gradient headline text, slowly shifting */
 .gradient-text {
   background-image: linear-gradient(90deg, var(--grad-from), var(--grad-to) 60%, var(--grad-from));
   background-size: 160% 100%;
@@ -364,7 +303,7 @@ details[open] .plus-icon {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  /* room for descenders: background-clip: text cuts at the line box */
+  
   padding-bottom: 0.08em;
 
   @media (prefers-reduced-motion: no-preference) {
@@ -378,9 +317,6 @@ details[open] .plus-icon {
   }
 }
 
-/* ==========================================================================
-   Bento grid
-   ========================================================================== */
 .bento {
   display: grid;
   grid-template-columns: 1fr;
@@ -389,28 +325,43 @@ details[open] .plus-icon {
   @media (width >= 48rem) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 
-    & > .span-3,
-    & > .span-4,
-    & > .span-6 {
+    & > .span-5,
+    & > .span-6,
+    & > .span-7,
+    & > .span-8,
+    & > .span-10,
+    & > .span-12 {
       grid-column: span 2;
     }
   }
 
   @media (width >= 64rem) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-auto-rows: 200px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: minmax(200px, auto);
 
     & > .span-2 {
       grid-column: span 2;
     }
-    & > .span-3 {
-      grid-column: span 3;
-    }
     & > .span-4 {
       grid-column: span 4;
     }
+    & > .span-5 {
+      grid-column: span 5;
+    }
     & > .span-6 {
       grid-column: span 6;
+    }
+    & > .span-7 {
+      grid-column: span 7;
+    }
+    & > .span-8 {
+      grid-column: span 8;
+    }
+    & > .span-10 {
+      grid-column: span 10;
+    }
+    & > .span-12 {
+      grid-column: span 12;
     }
     & > .row-2 {
       grid-row: span 2;
@@ -418,11 +369,6 @@ details[open] .plus-icon {
   }
 }
 
-/* ==========================================================================
-   Entry + scroll-driven animations (progressive enhancement)
-   Elements are fully visible by default. Fill mode is `backwards` (not `both`) so that once an
-   animation is over, hover lift and tilt are not pinned down by its end keyframe.
-   ========================================================================== */
 @keyframes enter-up {
   from {
     opacity: 0;
@@ -430,7 +376,6 @@ details[open] .plus-icon {
   }
 }
 
-/* The h1 name: slide only, so it is never invisible on load (LCP) */
 @keyframes enter-slide {
   from {
     translate: 0 2rem;
@@ -460,7 +405,6 @@ details[open] .plus-icon {
   }
 }
 
-/* Load-in, staggered with --i */
 @media (prefers-reduced-motion: no-preference) {
   [data-enter] {
     animation: enter-up 800ms var(--ease-out) backwards;
@@ -472,8 +416,6 @@ details[open] .plus-icon {
   }
 }
 
-/* Scroll reveals: note cssMinify is off in astro.config.mjs because lightningcss merges
-   animation-timeline into the `animation` shorthand, which browsers reject. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     [data-reveal] {
@@ -487,7 +429,6 @@ details[open] .plus-icon {
       animation-range: entry 10% cover 25%;
     }
 
-    /* Reading progress bar bound to the root scroller */
     .scroll-progress {
       position: fixed;
       inset: 0 0 auto;
@@ -501,32 +442,22 @@ details[open] .plus-icon {
   }
 }
 
-/* Hide the progress bar where it can't animate */
 @supports not (animation-timeline: scroll()) {
   .scroll-progress {
     display: none;
   }
 }
 
-/* ==========================================================================
-   Page transition: switching language (/ <-> /es/)
-   Cross-document view transitions. Only real page loads trigger one, so the
-   in-page #section links are unaffected. Browsers without support just load
-   the page normally. Must stay in this global stylesheet: Astro's scoped
-   styles would break the ::view-transition-* selectors.
-   ========================================================================== */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
   }
 
-  /* The page content swaps instantly; the default would cross-fade the whole page */
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
   }
 
-  /* The highlighted language (the filled EN / ES pill) slides to its new place */
   .lang-switch a[aria-current="true"] {
     view-transition-name: lang-active;
   }
