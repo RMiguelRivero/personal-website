@@ -119,6 +119,7 @@ a {
 
 .section {
   padding-block: var(--space-section) 0;
+  scroll-margin-top: calc(var(--space-4) - var(--space-section));
 }
 
 .section-title {
@@ -303,7 +304,7 @@ details[open] .plus-icon {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  
+
   padding-bottom: 0.08em;
 
   @media (prefers-reduced-motion: no-preference) {
@@ -449,10 +450,6 @@ details[open] .plus-icon {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;

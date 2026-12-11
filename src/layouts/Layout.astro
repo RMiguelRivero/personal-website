@@ -51,8 +51,8 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
 
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 
-    <!-- Set data-theme before first paint (no flash): the saved choice, else dark (not the system setting).
-         window.setTheme is also used by the theme pill in Header.astro. -->
+    <style is:inline>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+
     <script is:inline>
       window.setTheme = (theme, persist) => {
         document.documentElement.dataset.theme = theme;
