@@ -23,8 +23,8 @@ const locales = Object.keys(languages) as Lang[];
       <div class="lang-switch" role="group" aria-label={t('lang.switch')}>
         {locales.map((code) => (
           <a
-            href={getRelativeLocaleUrl(code)}
-            hreflang={code}
+            href={code === lang ? undefined : getRelativeLocaleUrl(code)}
+            hreflang={code === lang ? undefined : code}
             lang={code}
             aria-current={code === lang ? 'true' : undefined}
             title={languages[code]}
