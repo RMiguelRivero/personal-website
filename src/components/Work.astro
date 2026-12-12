@@ -88,6 +88,8 @@ const caption = fill(t('experience.caption'), {
             <details
               class:list={['tile', 'job-card', { 'tile--lime': current }]}
               open={current}
+              data-job={job.id}
+              data-current={current ? '' : undefined}
               itemscope
               itemtype="https://schema.org/OrganizationRole"
             >

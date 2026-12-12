@@ -14,9 +14,9 @@ const locales = Object.keys(languages) as Lang[];
 <header class="site-header">
   <div class="container nav">
     <nav class="primary" aria-label={t('nav.label')}>
-      <a href="#top" class="brand" aria-label={name ? `MR. — ${name}, ${t('nav.top')}` : `MR. — ${t('nav.top')}`}>MR<b>.</b></a>
+      <a href="#top" class="brand" data-track="nav" data-track-source="brand" aria-label={name ? `MR. — ${name}, ${t('nav.top')}` : `MR. — ${t('nav.top')}`}>MR<b>.</b></a>
       <ul class="links">
-        {links.map(({ href, label }) => <li><a href={href}>{label}</a></li>)}
+        {links.map(({ href, label }) => <li><a href={href} data-track="nav" data-track-source="header">{label}</a></li>)}
       </ul>
     </nav>
     <div class="tools">
@@ -28,6 +28,7 @@ const locales = Object.keys(languages) as Lang[];
             lang={code}
             aria-current={code === lang ? 'true' : undefined}
             title={languages[code]}
+            data-track="lang"
           >{code.toUpperCase()}</a>
         ))}
       </div>
@@ -57,7 +58,7 @@ const locales = Object.keys(languages) as Lang[];
     <ul class="menu-links">
       {links.map(({ href, label }, i) => (
         <li style={`--i:${i}`}>
-          <a href={href}>
+          <a href={href} data-track="nav" data-track-source="menu">
             <span class="label" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
             <span class="menu-name">{label}</span>
           </a>

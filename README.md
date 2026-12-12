@@ -32,30 +32,109 @@ Until you verify a domain in Resend, the default sender only delivers to the ema
 
 Spam protection: a hidden honeypot field, and a limit of 5 messages per 10 minutes per IP address (counted per running server instance).
 
-## Real User Monitoring
+## Analytics and Real User Monitoring
 
-A small script in [`src/components/Rum.astro`](src/components/Rum.astro) reports Core Web Vitals (LCP, INP, CLS, FCP, TTFB, with attribution) and JavaScript errors to [`src/pages/api/rum.ts`](src/pages/api/rum.ts). The endpoint writes them to the Vercel runtime logs. There is no third-party service and no database.
+One script, [`src/components/Tracker.astro`](src/components/Tracker.astro), reports engagement events, Core Web Vitals (LCP, INP, CLS, FCP, TTFB, with attribution) and JavaScript errors to [`src/pages/api/collect.ts`](src/pages/api/collect.ts), which stores them in a [Turso](https://turso.tech) database (free plan). The tables are in [`db/schema.sql`](db/schema.sql). The endpoint talks to Turso over its HTTP API with plain `fetch` ([`src/lib/turso.ts`](src/lib/turso.ts)), so there is no database driver. Vercel Web Analytics still counts page views.
 
-- **What is logged:** the metric values and their attribution (for example the LCP element selector), the page path (`/` or `/es/`), the language, a device class (mobile, tablet or desktop), and the connection type when the browser reports it. For errors: the message (max 200 characters), the script path, and the line and column.
-- **Privacy:** no cookies, IDs, IP addresses or user agents are logged. Query strings and hashes are stripped from URLs. Errors from other origins (browser extensions, third-party scripts) are ignored, and at most 5 errors are sent per page view.
-- **Production only:** preview and local builds render the script as off and the endpoint never logs them. To check the script locally, open any page with `?rum=debug`. It prints each metric and error to the console and sends nothing.
-- **Viewing the data:** in the Vercel dashboard, open the project → Logs and search for `rum`. From the CLI:
+**Events** (table `events`, properties as JSON in `props`):
 
-  ```bash
-  vercel logs --environment production --query 'rum LCP' --since 1h
-  vercel logs --environment production --query 'rum' --level warning --since 24h
-  ```
+| Event                  | Properties                                                                          | When                                                                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `engaged_time`         | `seconds`, `bucket` (0-10s … 5m+), `max_scroll` (0–100)                             | Each time the page is hidden, with the running total; one row per page view, updated in place. Counts visible time only, and stops 30 s after the last scroll, pointer or key input. |
+| `section_view`         | `section` (top, experience, skills, contact)                                        | Once per section, when half of it, or a section filling half the screen, stays in view for 1 s                                                                                       |
+| `job_expand`           | `job` (the job's `id` in the resume files), `current`                               | Once per job card opened                                                                                                                                                             |
+| `contact_social_click` | `network` (linkedin, github)                                                        | Click on a profile link                                                                                                                                                              |
+| `contact_form_start`   | none                                                                                | First focus in the contact form                                                                                                                                                      |
+| `contact_form_submit`  | `result` (success, an error code from `src/lib/contactErrors.ts`, network, unknown) | When the form's request settles                                                                                                                                                      |
+| `nav_click`            | `target` (section), `source` (header, menu, brand, back_to_top)                     | Click on an in-page link                                                                                                                                                             |
+| `language_switch`      | `from`, `to`                                                                        | Click on the EN/ES switch                                                                                                                                                            |
+| `page_print`           | none                                                                                | The page is printed or saved as PDF (once per page view)                                                                                                                             |
 
-  Errors are logged at warning level. On the Hobby plan, Vercel keeps runtime logs only for a short time, so export them if you need history.
+Every row also has the time, the page (`/` or `/es/`), the language and a device class (mobile, tablet or desktop). Web Vitals (table `vitals`, one row per metric per page view) and errors (table `errors`) add the connection type when the browser reports it.
+
+**Location:** each `visits` row also stores `country` (ISO code, e.g. `ES`) and `city`, read from Vercel's IP geolocation headers (`x-vercel-ip-country`, `x-vercel-ip-city`). They are approximate: VPNs and company proxies show their exit point. City is the most identifying field stored: with low traffic, a city and a time can point to one company or person, so treat the data accordingly.
+
+**Source and language:** each `visits` row also stores where the visit came from and the browser's language:
+
+- `referrer`: the hostname of the site the visitor came from, without `www.` (e.g. `linkedin.com`, `google.com`; LinkedIn's Android app reports `com.linkedin.android`). Empty for direct visits, email and chat apps, and links between our own pages.
+- `ref`, `utm_source`, `utm_medium`, `utm_campaign`: read from the page address. Use them on links you share, e.g. `https://<site>/?ref=acme` in one application or `?ref=cv-pdf` in the PDF résumé, to see when that link is opened and what was read. Values are limited to 100 letters, digits, spaces and `. _ ~ + -`; other parameters are ignored.
+- `browser_lang`: the browser's preferred language (e.g. `es-ES`), to compare with the page version chosen.
+
+**Browser and OS:** each `visits` row also stores a `browser` family (Chrome, Safari, Firefox, Edge, Samsung, LinkedIn or Other) and an `os` family (Windows, macOS, iOS, Android, Linux, ChromeOS or Other), parsed from the user agent in [`src/lib/userAgent.ts`](src/lib/userAgent.ts). No versions or device models are kept. LinkedIn is LinkedIn's in-app browser on iOS and Android, where many recruiters open profile links. Other in-app browsers count as Other, and iPads in desktop mode as macOS.
+
+**Returning visitors** (table `visits`, one row per page view): `visitor` is a SHA-256 hash of a random salt, the IP address and the user agent, computed on the server. The salt changes at the start of each UTC month and the old one is deleted (table `salts` holds only the current one), so the same browser on the same network is recognized across days within a month, but never across months. This is the same approach as Umami's default. It can't tell people apart who share an IP address and browser, and it counts a visitor as new when their IP address changes (mobile data, VPN, another network).
+
+- **Privacy:** no cookies, no localStorage and no form contents. Nothing is stored in the browser. IP addresses and user agents are never stored or logged: the server reads them only to drop crawlers and to compute the monthly visitor hash above. Country, city and the browser and OS families are stored as described above. Rows from one page view share a random `visit` ID that exists only in that page's memory. Query strings and hashes are stripped from URLs, except the `ref` and `utm_*` values above. Only the referring site's hostname is kept, never the page. Errors from other origins (extensions, third-party scripts) are ignored, at most 5 errors and 100 events are sent per page view, and crawlers are dropped by user agent (read for that check only).
+- **Sending:** everything is queued and sent in one beacon when the page is hidden (tab switch, navigation, close). Errors and the contact-form result go out at once.
+- **Production only:** preview and local builds render the script as off, and the endpoint stores nothing outside production. To check the script anywhere, open a page with `?analytics=debug`: it prints each event, metric, error and batch to the console and sends nothing. In `pnpm dev` the endpoint validates posted batches and prints them to the terminal.
+- **Fallback:** if Turso is not configured or a write fails, the batch is written to the runtime logs at warning level (search for `collect`), so nothing is lost silently.
+
+**Setup** (once). The database lives in Turso's Ireland location (`aws-eu-west-1`), the same AWS region as the Vercel functions (`dub1`, see `vercel.json`), so writes stay short and visitor data stays in the EU. If you move one, move the other.
+
+```bash
+turso group create default --location aws-eu-west-1   # the free plan has one group
+turso db create <database-name> --group default
+turso db shell <database-name> < db/schema.sql
+turso db show --url <database-name>                   # → TURSO_DATABASE_URL
+turso db tokens create <database-name>                # → TURSO_AUTH_TOKEN
+```
+
+Add both values in Vercel for the **Production** environment only, then redeploy. Run the schema again after changing it: every statement is idempotent.
+
+**Querying** (`turso db shell <database-name>`), for example:
+
+```sql
+-- Engaged-time buckets, last 30 days
+SELECT json_extract(props, '$.bucket') AS bucket, count(*) FROM events
+WHERE name = 'engaged_time' AND ts > (unixepoch() - 30 * 86400) * 1000 GROUP BY bucket;
+
+-- How far visitors get: page views that saw each section
+SELECT json_extract(props, '$.section') AS section, count(DISTINCT visit) FROM events
+WHERE name = 'section_view' GROUP BY section;
+
+-- Page views by country and city, last 30 days
+SELECT country, city, count(*) FROM visits
+WHERE ts > (unixepoch() - 30 * 86400) * 1000 GROUP BY country, city ORDER BY 3 DESC;
+
+-- Web Vitals by browser and OS: share of LCP rated good, last 30 days
+SELECT v.browser, v.os, count(*) AS views, round(avg(m.rating = 'good') * 100) AS pct_good
+FROM vitals m JOIN visits v USING (visit)
+WHERE m.metric = 'LCP' AND m.ts > (unixepoch() - 30 * 86400) * 1000
+GROUP BY v.browser, v.os ORDER BY views DESC;
+
+-- Where visits come from, and how many reach the contact section, last 30 days
+SELECT coalesce(v.ref, v.utm_source, v.referrer, '(direct)') AS source, count(*) AS views,
+       count(DISTINCT s.visit) AS reached_contact
+FROM visits v LEFT JOIN events s
+  ON s.visit = v.visit AND s.name = 'section_view' AND json_extract(s.props, '$.section') = 'contact'
+WHERE v.ts > (unixepoch() - 30 * 86400) * 1000
+GROUP BY source ORDER BY views DESC;
+
+-- Which jobs get opened
+SELECT json_extract(props, '$.job') AS job, count(*) FROM events
+WHERE name = 'job_expand' GROUP BY job ORDER BY 2 DESC;
+
+-- Visitors this month, and how many came back on another day
+SELECT count(*) AS visitors, sum(days > 1) AS came_back FROM (
+  SELECT visitor, count(DISTINCT date(ts / 1000, 'unixepoch')) AS days FROM visits
+  WHERE visitor IS NOT NULL AND ts >= unixepoch('now', 'start of month') * 1000
+  GROUP BY visitor
+);
+
+-- LCP per day: page views and share rated good
+SELECT date(ts / 1000, 'unixepoch') AS day, count(*) AS views,
+       round(avg(rating = 'good') * 100) AS pct_good
+FROM vitals WHERE metric = 'LCP' GROUP BY day ORDER BY day DESC;
+```
 
 ## Deploying to Vercel
 
 1. Import the repository in Vercel (framework preset: Astro).
-2. Add `RESEND_API_KEY` and `CONTACT_TO_EMAIL` under Project → Settings → Environment Variables. Add `CONTACT_FROM_EMAIL` only if you use a verified domain.
+2. Add `RESEND_API_KEY` and `CONTACT_TO_EMAIL` under Project → Settings → Environment Variables. Add `CONTACT_FROM_EMAIL` only if you use a verified domain. For analytics, add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (Production only, see [Analytics and Real User Monitoring](#analytics-and-real-user-monitoring)).
 3. Enable **Web Analytics** and **Speed Insights** in the project dashboard. The components are already in `Layout.astro`.
 4. Optional: add a Firewall rate-limit rule for `/api/contact`.
 
-The page is server-rendered with ISR, so the CDN caches it and it refreshes on every deploy or every 24 hours. The function region is set in `vercel.json` (`iad1`). Change it to the region nearest you or your audience, for example `cdg1` or `fra1` for Europe.
+The page is server-rendered with ISR, so the CDN caches it and it refreshes on every deploy or every 24 hours. The function region is set in `vercel.json` (`dub1`, Dublin): close to a mostly European audience and in the same AWS region as the Turso database. Keep the two together if you change it.
 
 ## Scripts
 
@@ -87,19 +166,22 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     │   ├── resume.ts         # JSON Resume types, date helpers, company and industry lists
     │   ├── icons.ts          # name → Simple Icons inline SVG (server-side)
     │   ├── contactErrors.ts  # contact form error codes, shared by the page and the endpoint
+    │   ├── analytics.ts      # event names and values shared by the tracker and /api/collect
+    │   ├── turso.ts          # minimal Turso HTTP client (fetch, no driver)
+    │   ├── userAgent.ts      # browser and OS families for analytics
     │   └── resend.ts         # minimal Resend API client (fetch, no SDK)
     ├── styles/
     │   ├── tokens.css        # custom properties, light-dark() palette
     │   └── global.css        # native nesting, tiles + 12-column bento grid, scroll-driven animations, view transition
     ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
     ├── components/           # ResumePage (body shared by / and /es/), Header, Hero (bento tiles),
-    │                         # Section, Work, Skills, Contact, Footer, BackToTop, Rum
+    │                         # Section, Work, Skills, Contact, Footer, BackToTop, Tracker
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/
         └── api/
             ├── contact.ts    # Resend endpoint (Vercel Function)
-            └── rum.ts        # Web Vitals + error reports, logged for Vercel (production only)
+            └── collect.ts    # analytics events, Web Vitals + errors → Turso (production only)
 ```
 
 ## Internationalisation

@@ -1,0 +1,518 @@
+---
+import { VERCEL_ENV } from 'astro:env/server';
+
+// Only production reports. Preview and local builds render "off", so the script sends nothing.
+const enabled = VERCEL_ENV === 'production';
+---
+
+<meta name="analytics" content={enabled ? 'on' : 'off'} />
+
+<script>
+  /**
+   * Analytics + RUM in one script: engagement events, Core Web Vitals and JS errors, sent to
+   * /api/collect (src/pages/api/collect.ts), which stores them in Turso. No cookies and no storage:
+   * the visit ID lives in memory for this page load only.
+   *
+   * Everything is queued and sent in one beacon when the page is hidden (tab switch, navigation,
+   * close), including the running engaged time. Errors and the contact-form result go out at
+   * once, together with the queue.
+   * `?analytics=debug` prints every report to the console on any environment and sends nothing.
+   */
+  import {
+    onCLS,
+    onFCP,
+    onINP,
+    onLCP,
+    onTTFB,
+    type MetricWithAttribution,
+  } from 'web-vitals/attribution';
+  import {
+    BROWSER_LANG,
+    CAMPAIGN_VALUE,
+    FORM_RESULT_EVENT,
+    REFERRER_HOST,
+    bucketOf,
+    campaignKeys,
+    formResults,
+    navSources,
+    sectionIds,
+    socialNetworks,
+    type FormResult,
+    type NavSource,
+    type SectionId,
+  } from '../lib/analytics';
+
+  /** Longest text we send. The server rejects anything longer, so we cut it here instead. */
+  const MAX_TEXT = 200;
+  /** Error reports per page view, so one broken script cannot flood the database. */
+  const MAX_ERRORS = 5;
+  /** Events per page view. A real visit stays far below this. */
+  const MAX_EVENTS = 100;
+  /** Events per request, as the server allows. */
+  const BATCH_EVENTS = 50;
+  /** Engaged time stops counting this long after the last scroll, pointer or key input. */
+  const IDLE_MS = 30_000;
+  /** How long a section must stay in view to count as seen. */
+  const SECTION_DWELL_MS = 1000;
+
+  type Fields = Record<string, string | number | boolean | undefined>;
+  interface NavigatorWithConnection extends Navigator {
+    connection?: { effectiveType?: string };
+  }
+
+  const cap = (text?: string) => text?.slice(0, MAX_TEXT);
+  const round = (n: number, digits = 0) => {
+    const f = 10 ** digits;
+    return Math.round(n * f) / f;
+  };
+  /** Milliseconds since the page started loading. The server turns these into timestamps. */
+  const now = () => Math.round(performance.now());
+  const includes = <T extends string>(list: readonly T[], value: unknown): value is T =>
+    list.includes(value as T);
+
+  /** Same-origin URLs keep their path (no query or hash). Other origins keep only the origin. */
+  const cleanUrl = (raw?: string) => {
+    if (!raw) return undefined;
+    try {
+      const url = new URL(raw, location.href);
+      return cap(url.origin === location.origin ? url.origin + url.pathname : url.origin);
+    } catch {
+      return undefined;
+    }
+  };
+
+  /** Path of a same-origin script, or undefined for extensions and third-party code. */
+  const ownPath = (raw?: string) => {
+    if (!raw) return undefined;
+    try {
+      const url = new URL(raw, location.href);
+      return url.origin === location.origin ? url.pathname : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  /**
+   * Compact, flat record of one metric. Only the fields the server whitelists are kept, and
+   * undefined ones disappear when JSON-encoded. Times are whole milliseconds, CLS has 4 decimals.
+   */
+  const summarize = (metric: MetricWithAttribution): Fields => {
+    const base: Fields = {
+      name: metric.name,
+      value: metric.name === 'CLS' ? round(metric.value, 4) : round(metric.value),
+      rating: metric.rating,
+      nav: metric.navigationType,
+    };
+    // Each case reads its own attribution type, so narrow on `metric` itself.
+    switch (metric.name) {
+      case 'LCP': {
+        const a = metric.attribution;
+        return {
+          ...base,
+          target: cap(a.target),
+          url: cleanUrl(a.url),
+          timeToFirstByte: round(a.timeToFirstByte),
+          resourceLoadDelay: round(a.resourceLoadDelay),
+          resourceLoadDuration: round(a.resourceLoadDuration),
+          elementRenderDelay: round(a.elementRenderDelay),
+        };
+      }
+      case 'INP': {
+        const a = metric.attribution;
+        return {
+          ...base,
+          target: cap(a.interactionTarget),
+          interactionType: a.interactionType,
+          inputDelay: round(a.inputDelay),
+          processingDuration: round(a.processingDuration),
+          presentationDelay: round(a.presentationDelay),
+          loadState: a.loadState,
+        };
+      }
+      case 'CLS': {
+        const a = metric.attribution;
+        return { ...base, target: cap(a.largestShiftTarget), loadState: a.loadState };
+      }
+      case 'FCP': {
+        const a = metric.attribution;
+        return {
+          ...base,
+          timeToFirstByte: round(a.timeToFirstByte),
+          firstByteToFCP: round(a.firstByteToFCP),
+          loadState: a.loadState,
+        };
+      }
+      case 'TTFB': {
+        const a = metric.attribution;
+        return {
+          ...base,
+          waitingDuration: round(a.waitingDuration),
+          cacheDuration: round(a.cacheDuration),
+          dnsDuration: round(a.dnsDuration),
+          connectionDuration: round(a.connectionDuration),
+          requestDuration: round(a.requestDuration),
+        };
+      }
+    }
+  };
+
+  /**
+   * Hostname of the site the visitor came from, without "www.". Undefined for direct visits,
+   * apps that send no referrer, and our own pages (the EN/ES switch is its own event).
+   */
+  const referrerHost = () => {
+    if (!document.referrer) return undefined;
+    try {
+      const url = new URL(document.referrer);
+      if (url.origin === location.origin) return undefined;
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      return REFERRER_HOST.test(host) ? host : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  /** `ref` and `utm_*` values from the address, if any. Every other parameter is ignored. */
+  const campaignOf = () => {
+    const params = new URLSearchParams(location.search);
+    const found: Partial<Record<(typeof campaignKeys)[number], string>> = {};
+    for (const key of campaignKeys) {
+      const value = params.get(key)?.trim();
+      if (value && CAMPAIGN_VALUE.test(value)) found[key] = value;
+    }
+    return Object.keys(found).length ? found : undefined;
+  };
+
+  /** The browser's preferred language, e.g. "es-ES". */
+  const browserLangOf = () => {
+    const tag = navigator.language;
+    return tag && BROWSER_LANG.test(tag) ? tag : undefined;
+  };
+
+  /** Random ID for this page load. Never stored in the browser. */
+  const newVisitId = () =>
+    crypto.randomUUID?.() ??
+    Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
+
+  const init = () => {
+    const debug = new URLSearchParams(location.search).get('analytics') === 'debug';
+    const enabled =
+      document.querySelector<HTMLMetaElement>('meta[name="analytics"]')?.content === 'on';
+    // Neither production nor a debug request: attach no listeners at all.
+    if (!debug && !enabled) return;
+
+    const lang = document.documentElement.lang.split('-')[0] ?? 'en';
+    // The same for every report on this page, so compute it once.
+    const ctx = {
+      visit: newVisitId(),
+      path: location.pathname,
+      lang,
+      device: innerWidth < 768 ? 'mobile' : innerWidth < 1024 ? 'tablet' : 'desktop',
+      conn: (navigator as NavigatorWithConnection).connection?.effectiveType,
+      // Where the visit came from. Stored once per page view, with the first batch.
+      referrer: referrerHost(),
+      campaign: campaignOf(),
+      browserLang: browserLangOf(),
+    };
+
+    /* ---------- Queue and transport ---------- */
+
+    // Metrics can be reported several times (e.g. LCP and INP change), so keep the latest per name.
+    const vitals = new Map<string, Fields>();
+    const events: Fields[] = [];
+    const errors: Fields[] = [];
+
+    const post = (payload: unknown) => {
+      if (debug) console.info('[analytics] send', payload);
+      if (!enabled) return;
+      const body = JSON.stringify(payload);
+      // sendBeacon survives page unload. It returns false only when it cannot queue the request.
+      if (navigator.sendBeacon?.('/api/collect', body)) return;
+      fetch('/api/collect', {
+        method: 'POST',
+        body,
+        keepalive: true,
+        headers: { 'content-type': 'text/plain' },
+      }).catch(() => {});
+    };
+
+    /** Sends everything queued, in as few requests as the server's limits allow. */
+    const flush = () => {
+      while (vitals.size || events.length || errors.length) {
+        const batch = {
+          ...ctx,
+          sent: now(),
+          vitals: vitals.size ? [...vitals.values()] : undefined,
+          events: events.length ? events.splice(0, BATCH_EVENTS) : undefined,
+          errors: errors.length ? errors.splice(0) : undefined,
+        };
+        vitals.clear();
+        post(batch);
+      }
+    };
+
+    let eventCount = 0;
+    /** `capped: false` is for engaged_time, which is re-sent on every hide and must never be dropped. */
+    const track = (name: string, props: Fields = {}, capped = true) => {
+      if (capped && eventCount >= MAX_EVENTS) return;
+      if (capped) eventCount++;
+      const event = { name, at: now(), ...props };
+      if (debug) console.info('[analytics] event', event);
+      events.push(event);
+    };
+
+    /* ---------- Web Vitals ---------- */
+
+    const report = (metric: MetricWithAttribution) => {
+      const summary = summarize(metric);
+      if (debug) console.info('[analytics] metric', summary);
+      vitals.set(metric.name, summary);
+    };
+
+    // Register the web-vitals listeners before ours, so their final values are queued first.
+    const opts = { reportAllChanges: debug };
+    onLCP(report, opts);
+    onINP(report, opts);
+    onCLS(report, opts);
+    onFCP(report, opts);
+    onTTFB(report, opts);
+
+    /* ---------- Engaged time and scroll depth ---------- */
+
+    // Visible time counts until IDLE_MS after the last input. Loading counts as input, so a
+    // visitor who reads without touching anything still gets their first 30 seconds.
+    let engagedMs = 0;
+    let lastTick = now();
+    let lastActive = lastTick;
+    let maxScroll = 0;
+    /** What the last engaged_time said, so an unchanged total is not sent again. */
+    let lastEngaged = '';
+
+    /** Adds the visible, non-idle time since the last tick. */
+    // Our own flag, not document.visibilityState: that already reads "hidden" inside the
+    // visibilitychange handler, which would drop the last visible stretch before each hide.
+    let pageVisible = document.visibilityState === 'visible';
+    const tick = () => {
+      const t = now();
+      if (pageVisible) {
+        engagedMs += Math.max(0, Math.min(t, lastActive + IDLE_MS) - lastTick);
+      }
+      lastTick = t;
+    };
+    const onActivity = () => {
+      tick();
+      lastActive = lastTick;
+    };
+
+    const root = document.documentElement;
+    const measureScroll = () => {
+      // Rounded up, so the very bottom reads 100 despite sub-pixel heights.
+      const pct = Math.ceil(((scrollY + innerHeight) / root.scrollHeight) * 100);
+      maxScroll = Math.max(maxScroll, Math.min(100, pct));
+    };
+    let scrollFrame = 0;
+    const onScroll = () => {
+      onActivity();
+      if (!scrollFrame) {
+        scrollFrame = requestAnimationFrame(() => {
+          scrollFrame = 0;
+          measureScroll();
+        });
+      }
+    };
+    measureScroll();
+
+    const passive = { passive: true };
+    addEventListener('scroll', onScroll, passive);
+    for (const type of ['pointermove', 'pointerdown', 'keydown'] as const) {
+      addEventListener(type, onActivity, passive);
+    }
+
+    /* ---------- Section views ---------- */
+
+    const seen = new Set<SectionId>();
+    const dwell = new Map<SectionId, ReturnType<typeof setTimeout>>();
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id;
+          if (!includes(sectionIds, id) || seen.has(id)) continue;
+          const viewport = entry.rootBounds?.height || innerHeight;
+          // Half the section visible, or a tall section filling half the screen.
+          const inView =
+            entry.isIntersecting &&
+            (entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= viewport * 0.5);
+          if (inView && !dwell.has(id)) {
+            dwell.set(
+              id,
+              setTimeout(() => {
+                dwell.delete(id);
+                if (document.visibilityState !== 'visible') return;
+                seen.add(id);
+                sectionObserver.unobserve(entry.target);
+                track('section_view', { section: id });
+              }, SECTION_DWELL_MS),
+            );
+          } else if (!inView && dwell.has(id)) {
+            clearTimeout(dwell.get(id));
+            dwell.delete(id);
+          }
+        }
+      },
+      // Fine steps, so a tall section crossing "half the screen" is noticed promptly.
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    );
+    for (const id of sectionIds) {
+      const el = document.getElementById(id);
+      if (el) sectionObserver.observe(el);
+    }
+
+    /* ---------- Clicks: navigation, language, social links, job cards ---------- */
+
+    const expanded = new Set<string>();
+    document.addEventListener('click', (event) => {
+      const el = (event.target as Element | null)?.closest?.<HTMLElement>(
+        'a[data-track], details[data-job] > summary',
+      );
+      if (!el) return;
+
+      if (el.localName === 'summary') {
+        const details = el.parentElement as HTMLDetailsElement;
+        const job = details.dataset.job;
+        // The click runs before the card toggles: an open card is being closed.
+        if (!job || details.open || expanded.has(job)) return;
+        expanded.add(job);
+        track('job_expand', { job, current: details.hasAttribute('data-current') });
+        return;
+      }
+
+      switch (el.dataset.track) {
+        case 'nav': {
+          const target = el.getAttribute('href')?.slice(1);
+          const source = el.dataset.trackSource;
+          if (includes(sectionIds, target) && includes<NavSource>(navSources, source)) {
+            track('nav_click', { target, source });
+          }
+          break;
+        }
+        case 'lang': {
+          const to = el.getAttribute('lang');
+          // The current language is rendered without an href, so a click on it goes nowhere.
+          if (el.hasAttribute('href') && to && to !== lang) {
+            track('language_switch', { from: lang, to });
+          }
+          break;
+        }
+        case 'social': {
+          const network = el.dataset.network;
+          if (includes(socialNetworks, network)) track('contact_social_click', { network });
+          break;
+        }
+      }
+    });
+
+    /* ---------- Contact form ---------- */
+
+    const form = document.querySelector<HTMLFormElement>('[data-contact-form]');
+    if (form) {
+      const onStart = (event: FocusEvent) => {
+        // The honeypot is never focused by a person.
+        if ((event.target as HTMLInputElement | null)?.name === 'contact_extra') return;
+        form.removeEventListener('focusin', onStart);
+        track('contact_form_start');
+      };
+      form.addEventListener('focusin', onStart);
+    }
+
+    // Dispatched by the form's own script in Contact.astro when its request settles.
+    document.addEventListener(FORM_RESULT_EVENT, (event) => {
+      const detail = (event as CustomEvent<{ result?: string }>).detail;
+      const result: FormResult = includes(formResults, detail?.result) ? detail.result : 'unknown';
+      track('contact_form_submit', { result });
+      flush();
+    });
+
+    /* ---------- Printing ---------- */
+
+    // Recruiters often print the CV or save it as a PDF. Once per page view.
+    addEventListener('beforeprint', () => track('page_print'), { once: true });
+
+    /* ---------- Sending on hide ---------- */
+
+    // Hiding the page is the last reliable moment to send, since unload is not guaranteed.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        // Back on the page: hidden time never counts, and returning counts as activity.
+        pageVisible = true;
+        lastTick = now();
+        lastActive = lastTick;
+        return;
+      }
+      tick();
+      pageVisible = false;
+      // The running total, on every hide: the server keeps one row per page view and updates it,
+      // so a visitor who switches tabs and comes back to read is still measured in full.
+      const seconds = Math.round(engagedMs / 1000);
+      const key = `${seconds}|${maxScroll}`;
+      if (key !== lastEngaged) {
+        lastEngaged = key;
+        track('engaged_time', { seconds, bucket: bucketOf(seconds), max_scroll: maxScroll }, false);
+      }
+      flush();
+    });
+
+    /* ---------- JS errors ---------- */
+
+    // Errors go out at once: the page may be gone a moment later.
+    let errorCount = 0;
+    const seenErrors = new Set<string>();
+    const reportError = (
+      kind: 'error' | 'rejection',
+      rawMessage: string,
+      file?: string,
+      line?: number,
+      col?: number,
+    ) => {
+      const message = (rawMessage || 'Unknown error').slice(0, MAX_TEXT);
+      const key = `${kind}|${message}|${file}|${line}`;
+      if (errorCount >= MAX_ERRORS || seenErrors.has(key)) return;
+      seenErrors.add(key);
+      errorCount++;
+      const error = { at: now(), kind, message, file, line, col };
+      if (debug) console.info('[analytics] error', error);
+      errors.push(error);
+      flush();
+    };
+
+    window.addEventListener('error', (event) => {
+      // Errors from extensions or third-party scripts are not ours to log.
+      const file = ownPath(event.filename);
+      if (!file) return;
+      reportError('error', event.message, file, event.lineno, event.colno);
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason: unknown = event.reason;
+      const stack = reason instanceof Error ? reason.stack : undefined;
+      // The first "url:line:col" in the stack tells us which script threw.
+      const frame = stack?.match(/(https?:\/\/[^\s)]+):(\d+):(\d+)/);
+      let file: string | undefined;
+      if (frame) {
+        file = ownPath(frame[1]);
+        if (!file) return; // thrown by foreign code
+      }
+      const message = reason instanceof Error ? reason.message : String(reason);
+      reportError(
+        'rejection',
+        message,
+        file,
+        frame ? Number(frame[2]) : undefined,
+        frame ? Number(frame[3]) : undefined,
+      );
+    });
+  };
+
+  init();
+</script>
