@@ -39,7 +39,7 @@ const logoOf = (p: Profile) => logoPaths[networkOf(p)];
           <ul class="links">
             {links.map((p) => (
               <li>
-                <a class:list={['link', rank(p) > 0 && 'is-secondary']} href={p.url} rel="me noopener" target="_blank">
+                <a class:list={['link', rank(p) > 0 && 'is-secondary']} href={p.url} rel="me noopener" target="_blank" data-track="social" data-network={networkOf(p)}>
                   <span class="link-icon" aria-hidden="true">
                     {
                       logoOf(p) && (
@@ -100,6 +100,8 @@ const logoOf = (p: Profile) => logoPaths[networkOf(p)];
 </Section>
 
 <script>
+  import { FORM_RESULT_EVENT } from '../lib/analytics';
+
   // This script ships with the component, so the form is always on the page.
   const form = document.querySelector<HTMLFormElement>('[data-contact-form]')!;
   const fields = form.querySelector('fieldset')!;
@@ -130,15 +132,18 @@ const logoOf = (p: Profile) => logoPaths[networkOf(p)];
 
     let ok = false;
     let message = form.dataset.offline ?? '';
+    // For analytics (Tracker.astro): the error code the endpoint sent, or `network`.
+    let result = 'network';
     try {
       const res = await fetch(form.action, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body,
       });
-      const data: { message?: string } = await res.json();
+      const data: { message?: string; code?: string } = await res.json();
       ok = res.ok;
       message = data.message ?? message;
+      result = ok ? 'success' : (data.code ?? 'unknown');
     } catch {
       // Offline or a non-JSON answer: keep the fallback message above.
     }
@@ -150,6 +155,7 @@ const logoOf = (p: Profile) => logoPaths[networkOf(p)];
     form.dataset.state = ok ? 'success' : 'error';
     status.textContent = message;
     timer = setTimeout(reset, 5000);
+    form.dispatchEvent(new CustomEvent(FORM_RESULT_EVENT, { bubbles: true, detail: { result } }));
   });
 </script>
 

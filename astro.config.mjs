@@ -33,9 +33,9 @@ export default defineConfig({
   }),
   env: {
     schema: {
-      // Secret access: read at runtime per deployment, not inlined at build time.
-      // Vercel sets it to 'production' | 'preview' | 'development'. Only production reports RUM data.
       VERCEL_ENV: envField.string({ context: 'server', access: 'secret', optional: true }),
+      TURSO_DATABASE_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      TURSO_AUTH_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
       RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       CONTACT_TO_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
       CONTACT_FROM_EMAIL: envField.string({

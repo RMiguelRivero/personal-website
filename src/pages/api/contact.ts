@@ -52,7 +52,7 @@ export const POST: APIRoute = async ({ request, clientAddress, url }) => {
   const wantsJson = (request.headers.get('accept') ?? '').includes('application/json');
   const fail = (code: ErrorCode, status: number) =>
     wantsJson
-      ? json({ message: t(`contact.error.${code}`) }, status)
+      ? json({ code, message: t(`contact.error.${code}`) }, status)
       : redirect(`${getRelativeLocaleUrl(lang)}#error-${code}`);
 
   if (!RESEND_API_KEY || !CONTACT_TO_EMAIL) {
