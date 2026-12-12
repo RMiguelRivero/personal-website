@@ -1,6 +1,7 @@
 ---
 import Analytics from '@vercel/analytics/astro';
 import SpeedInsights from '@vercel/speed-insights/astro';
+import Rum from '../components/Rum.astro';
 import { getAbsoluteLocaleUrl } from 'astro:i18n';
 import { languages, localeTags, defaultLang, type Lang, i18n } from '../i18n/ui';
 import '../styles/global.css';
@@ -75,9 +76,11 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
     </main>
     <slot name="footer" />
 
-    <!-- Vercel Web Analytics + Speed Insights (free on Hobby; enable both in the project dashboard) -->
+    <!-- Vercel Web Analytics + Speed Insights (free on Hobby; enable both in the project dashboard).
+         RUM: custom Web Vitals + JS errors → /api/rum → Vercel runtime logs (production only). -->
     <Analytics />
     <SpeedInsights />
+    <Rum />
 
   </body>
 </html>
