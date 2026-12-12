@@ -32,6 +32,22 @@ Until you verify a domain in Resend, the default sender only delivers to the ema
 
 Spam protection: a hidden honeypot field, and a limit of 5 messages per 10 minutes per IP address (counted per running server instance).
 
+## Real User Monitoring
+
+A small script in [`src/components/Rum.astro`](src/components/Rum.astro) reports Core Web Vitals (LCP, INP, CLS, FCP, TTFB, with attribution) and JavaScript errors to [`src/pages/api/rum.ts`](src/pages/api/rum.ts). The endpoint writes them to the Vercel runtime logs. There is no third-party service and no database.
+
+- **What is logged:** the metric values and their attribution (for example the LCP element selector), the page path (`/` or `/es/`), the language, a device class (mobile, tablet or desktop), and the connection type when the browser reports it. For errors: the message (max 200 characters), the script path, and the line and column.
+- **Privacy:** no cookies, IDs, IP addresses or user agents are logged. Query strings and hashes are stripped from URLs. Errors from other origins (browser extensions, third-party scripts) are ignored, and at most 5 errors are sent per page view.
+- **Production only:** preview and local builds render the script as off and the endpoint never logs them. To check the script locally, open any page with `?rum=debug`. It prints each metric and error to the console and sends nothing.
+- **Viewing the data:** in the Vercel dashboard, open the project → Logs and search for `rum`. From the CLI:
+
+  ```bash
+  vercel logs --environment production --query 'rum LCP' --since 1h
+  vercel logs --environment production --query 'rum' --level warning --since 24h
+  ```
+
+  Errors are logged at warning level. On the Hobby plan, Vercel keeps runtime logs only for a short time, so export them if you need history.
+
 ## Deploying to Vercel
 
 1. Import the repository in Vercel (framework preset: Astro).
@@ -77,11 +93,13 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     │   └── global.css        # native nesting, tiles + 12-column bento grid, scroll-driven animations, view transition
     ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
     ├── components/           # ResumePage (body shared by / and /es/), Header, Hero (bento tiles),
-    │                         # Section, Work, Skills, Contact, Footer, BackToTop
+    │                         # Section, Work, Skills, Contact, Footer, BackToTop, Rum
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/
-        └── api/contact.ts    # Resend endpoint (Vercel Function)
+        └── api/
+            ├── contact.ts    # Resend endpoint (Vercel Function)
+            └── rum.ts        # Web Vitals + error reports, logged for Vercel (production only)
 ```
 
 ## Internationalisation
