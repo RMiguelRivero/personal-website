@@ -7,6 +7,9 @@ node_modules/
 !.env.example
 .DS_Store
 
+#personal things
+design-concepts/
+redesign*
 
 # AI
 .claude
