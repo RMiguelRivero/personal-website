@@ -65,6 +65,24 @@ const en = {
   'tile.languages': 'Languages',
   'contact.cta': "Let's talk →",
   'experience.caption': '{n} companies · {start} → today',
+
+  'error.label': 'Error',
+  'error.requested': 'Requested',
+  'error.home': 'Back to the resume',
+
+  'notFound.title': 'Page not found',
+  'notFound.heading': 'This page took a different career path.',
+  'notFound.body':
+    "The link may be old, or the address has a typo. Everything I've worked on is on the resume.",
+  'notFound.contactLabel': 'Expected something here?',
+  'notFound.contact': 'Let me know',
+
+  'serverError.title': 'Server error',
+  'serverError.heading': 'Something broke on my side.',
+  'serverError.body':
+    "The server hit an error while building this page. It's not you. Try again in a moment.",
+  'serverError.retryLabel': 'Probably a hiccup',
+  'serverError.retry': 'Try again',
 } as const;
 
 export type UIKey = keyof typeof en;
@@ -122,6 +140,24 @@ const es: Record<UIKey, string> = {
   'tile.languages': 'Idiomas',
   'contact.cta': 'Hablemos →',
   'experience.caption': '{n} empresas · {start} → hoy',
+
+  'error.label': 'Error',
+  'error.requested': 'Solicitado',
+  'error.home': 'Volver al currículum',
+
+  'notFound.title': 'Página no encontrada',
+  'notFound.heading': 'Esta página cambió de rumbo profesional.',
+  'notFound.body':
+    'Puede que el enlace sea antiguo o que la dirección tenga una errata. Todo mi trabajo está en el currículum.',
+  'notFound.contactLabel': '¿Esperabas encontrar algo aquí?',
+  'notFound.contact': 'Avísame',
+
+  'serverError.title': 'Error del servidor',
+  'serverError.heading': 'Algo se ha roto por mi parte.',
+  'serverError.body':
+    'El servidor ha fallado al generar esta página. No es culpa tuya. Inténtalo de nuevo en un momento.',
+  'serverError.retryLabel': 'Seguramente algo puntual',
+  'serverError.retry': 'Reintentar',
 };
 
 export const ui: Record<Lang, Record<UIKey, string>> = { en, es };

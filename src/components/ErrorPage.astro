@@ -1,0 +1,203 @@
+---
+// Shared shell for the error pages (404.astro, 500.astro): header, giant status code, a message
+// tile showing the failed request, two link tiles, footer. Kept out of search results.
+//
+// It reads only static data (UI strings, the resume JSON bundled at build time), so it still
+// renders when the page that failed was the resume itself.
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import Layout from '../layouts/Layout.astro';
+import Header from './Header.astro';
+import Footer from './Footer.astro';
+import { getResume } from '../lib/resume';
+import { i18n } from '../i18n/ui';
+
+interface Action {
+  href: string;
+  /** Small label above the title. Defaults to the site owner's name. */
+  caption?: string;
+  title: string;
+}
+
+interface Props {
+  status: 404 | 500;
+  title: string;
+  heading: string;
+  body: string;
+  /** Lime tile. */
+  primary: Action;
+  secondary: Action;
+}
+
+const { status, title, heading, body, primary, secondary } = Astro.props;
+const { lang, t } = i18n(Astro.currentLocale);
+const { basics = {} } = getResume(lang);
+const home = getRelativeLocaleUrl(lang);
+
+// The page sections live on the resume, so the header links point back there.
+const nav = [
+  { href: `${home}#experience`, label: t('nav.experience') },
+  { href: `${home}#skills`, label: t('nav.skills') },
+  { href: `${home}#contact`, label: t('nav.contact') },
+];
+
+// Show what was asked for, trimmed so a very long URL can't break the layout.
+let path = Astro.url.pathname;
+try {
+  path = decodeURI(path);
+} catch {
+  // Malformed escape sequence: show it as typed.
+}
+const shownPath = path.length > 60 ? `${path.slice(0, 57)}…` : path;
+
+Astro.response.status = status;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const source = String(status);
+---
+
+<Layout title={`${status} — ${title}${basics.name ? ` · ${basics.name}` : ''}`} description={body} noindex>
+  <Header slot="header" name={basics.name} links={nav} />
+
+  <section id="top" class="error-page container" aria-labelledby="error-title">
+    <p class="code" aria-hidden="true" data-enter style="--i:0">
+      <span class="gradient-text">{status}</span><span class="dot">.</span>
+    </p>
+
+    <div class="bento">
+      <div class="tile tile--static column column-spread span-7 row-2" data-enter style="--i:1">
+        <p class="label">{t('error.label')} {status}</p>
+        <div class="copy">
+          <h1 id="error-title" class="heading">{heading}</h1>
+          <p class="muted body">{body}</p>
+        </div>
+        <p class="request">
+          <span class="visually-hidden">{t('error.requested')}: </span>
+          <span class="method" aria-hidden="true">GET</span>
+          <code class="path" title={path}>{shownPath}</code>
+          <span class="status" aria-hidden="true">→ {status}</span>
+        </p>
+      </div>
+
+      {[primary, secondary].map((action, i) => (
+        <a
+          class:list={['tile column column-spread span-5 card-link', { 'tile--lime': i === 0 }]}
+          href={action.href}
+          data-enter
+          style={`--i:${i + 2}`}
+          data-track="nav"
+          data-track-source={source}
+        >
+          <p class="label">{action.caption ?? basics.name ?? 'MR.'}</p>
+          <p class="card-title">
+            <span>{action.title}</span>
+            <span class="arrow" aria-hidden="true">→</span>
+          </p>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <Footer slot="footer" name={basics.name} />
+</Layout>
+
+<style>
+  .error-page {
+    padding-block: var(--space-8) 0;
+  }
+
+  .code {
+    font-size: var(--fs-giant);
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    line-height: 0.85;
+    margin-block-end: var(--space-8);
+    font-variant-numeric: tabular-nums;
+
+    /* The negative letter-spacing also follows the last digit, so the span's box ends before the
+       glyph does, and background-clip: text cuts off what sticks out. Pad the box back out to
+       the glyph's edge, and pull the dot back by the same amount so nothing moves. */
+    & .gradient-text {
+      padding-inline-end: 0.06em;
+      margin-inline-end: -0.06em;
+    }
+
+    & .dot {
+      color: var(--accent);
+    }
+  }
+
+  .copy {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .heading {
+    font-size: var(--fs-title);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
+
+  .body {
+    max-width: 38ch;
+    font-size: var(--fs-lg);
+  }
+
+  .request {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+  }
+
+  .method {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--chip);
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .path {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: inherit;
+  }
+
+  .status {
+    color: var(--danger);
+    font-weight: 700;
+  }
+
+  .card-link {
+    min-height: 12rem;
+    text-decoration: none;
+
+    &:hover {
+      color: inherit;
+    }
+  }
+
+  .card-title {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    font-size: var(--fs-heading-lg);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+
+  .arrow {
+    flex: none;
+    transition: translate var(--dur) var(--ease-out);
+  }
+
+  .card-link:hover .arrow,
+  .card-link:focus-visible .arrow {
+    translate: 0.35rem 0;
+  }
+</style>
