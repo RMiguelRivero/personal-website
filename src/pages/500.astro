@@ -1,0 +1,19 @@
+---
+// Server-error page: Astro renders it when another page throws. The error itself is passed in as
+// a prop, but it is never shown here: visitors get a friendly message, the logs get the details.
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import ErrorPage from '../components/ErrorPage.astro';
+import { i18n } from '../i18n/ui';
+
+const { lang, t } = i18n(Astro.currentLocale);
+const home = getRelativeLocaleUrl(lang);
+---
+
+<ErrorPage
+  status={500}
+  title={t('serverError.title')}
+  heading={t('serverError.heading')}
+  body={t('serverError.body')}
+  primary={{ href: Astro.url.pathname, caption: t('serverError.retryLabel'), title: t('serverError.retry') }}
+  secondary={{ href: home, title: t('error.home') }}
+/>

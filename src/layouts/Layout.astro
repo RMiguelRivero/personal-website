@@ -11,9 +11,11 @@ interface Props {
   description: string;
   image?: string;
   jsonLd?: Record<string, unknown>;
+  /** Error pages: keep them out of search results and skip canonical/hreflang links. */
+  noindex?: boolean;
 }
 
-const { title, description, image, jsonLd } = Astro.props;
+const { title, description, image, jsonLd, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const { lang, t } = i18n(Astro.currentLocale);
 const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
@@ -29,9 +31,15 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    {alternates.map(({ code, href }) => <link rel="alternate" hreflang={localeTags[code].bcp47} href={href} />)}
-    <link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl(defaultLang)} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonical} />
+        {alternates.map(({ code, href }) => <link rel="alternate" hreflang={localeTags[code].bcp47} href={href} />)}
+        <link rel="alternate" hreflang="x-default" href={getAbsoluteLocaleUrl(defaultLang)} />
+      </>
+    )}
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

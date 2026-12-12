@@ -1,0 +1,19 @@
+---
+// Not-found page. Rendered on demand, so it answers in the visitor's language: a missing path
+// under /es/ gets the Spanish copy, anything else the English one.
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import ErrorPage from '../components/ErrorPage.astro';
+import { i18n } from '../i18n/ui';
+
+const { lang, t } = i18n(Astro.currentLocale);
+const home = getRelativeLocaleUrl(lang);
+---
+
+<ErrorPage
+  status={404}
+  title={t('notFound.title')}
+  heading={t('notFound.heading')}
+  body={t('notFound.body')}
+  primary={{ href: home, title: t('error.home') }}
+  secondary={{ href: `${home}#contact`, caption: t('notFound.contactLabel'), title: t('notFound.contact') }}
+/>
