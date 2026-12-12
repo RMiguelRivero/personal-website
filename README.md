@@ -127,10 +127,34 @@ SELECT date(ts / 1000, 'unixepoch') AS day, count(*) AS views,
 FROM vitals WHERE metric = 'LCP' GROUP BY day ORDER BY day DESC;
 ```
 
+### Dashboard
+
+[`/admin/analytics`](src/pages/admin/analytics.astro) shows the same data without a shell: key figures (page views, visitors, returning visitors, median engaged time, share reaching the contact section), page views per day, engaged-time buckets, how far visitors read, the contact funnel with form results and profile clicks, jobs opened, in-page navigation and language switches, sources, countries and cities, browsers, operating systems, devices, page vs browser language, Web Vitals (p75 and share rated good, and LCP, INP and CLS per day against their thresholds) and the top JavaScript errors. Pick 7, 30 or 90 days at the top (`?range=`). Days are UTC days.
+
+**Filters:** click a country, city, browser, OS, device, language or source to narrow the whole page to those page views. Filters add up, show as chips at the top (× removes one, "Clear all" removes all) and live in the address, so a filtered view can be bookmarked: `country`, `city`, `browser`, `os`, `device` (mobile, tablet, desktop), `lang` (page language: en, es), `blang` (browser language, e.g. `es`) and `source` (as the Sources table shows it, e.g. `linkedin.com`, `acme` for `?ref=acme`, `newsletter / winter` for utm, `(direct)`). `?` stands for unknown, e.g. `country=?`. The site has only two pages, `/` and `/es/`, so the page-language filter is also the page filter. With few matching page views (under 20), the page says so: percentages then swing a lot, and with a city and a source combined, a result can come down to one person.
+
+- **Access:** HTTP Basic Auth. The browser asks for a password, which is checked against `ADMIN_PASSWORD` (any username). If `ADMIN_PASSWORD` is not set, the page answers 401 to everyone, except in `pnpm dev`. Use a long random password (e.g. `openssl rand -base64 24`). Basic Auth sends it with every request, so only open the page over HTTPS.
+- **Never cached or indexed:** the route is excluded from ISR in `astro.config.mjs` (a cached copy would be served without the password) and answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
+- **Read-only:** it reads with `TURSO_READ_TOKEN`, a read-only token, never with the collector's `TURSO_AUTH_TOKEN`, so it can't change data.
+- **Cost:** the whole page is one request to Turso with 14 `GROUP BY` queries ([`src/lib/dashboard.ts`](src/lib/dashboard.ts)). Each reads the rows in the range of one table once or twice and returns a few aggregated rows, so a page load reads a few times as many rows as the range holds, far below the free plan's monthly allowance. With filters, each query also looks up the matching page views in `visits` (and `events` for device and page language), which roughly doubles that. Percentiles and the median are computed in SQL with window functions (nearest rank).
+- **No JavaScript:** charts are inline SVG rendered on the server, in the site's colours from `tokens.css`. Hover a bar or a day for its value. Each daily chart has a table view.
+- **Locally:** `pnpm dev` and open http://localhost:4321/admin/analytics. Without a database it shows made-up sample data (with a banner saying so; filters change only its links, not its numbers) and `?sample=0` shows the empty state. To see real numbers, put `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` in `.env.local`; with `ADMIN_PASSWORD` there too, the dev server asks for it like production does.
+
+Setup (once):
+
+```bash
+turso db tokens create <database-name> --read-only    # → TURSO_READ_TOKEN
+openssl rand -base64 24                              # → ADMIN_PASSWORD
+```
+
+Add both in Vercel for the **Production** environment only (as Sensitive variables), then redeploy.
+
+Visitor counts follow the monthly hash: over 30 or 90 days, someone who visits in two calendar months counts as two visitors, and "returning" means seen on more than one day within a month.
+
 ## Deploying to Vercel
 
 1. Import the repository in Vercel (framework preset: Astro).
-2. Add `RESEND_API_KEY` and `CONTACT_TO_EMAIL` under Project → Settings → Environment Variables. Add `CONTACT_FROM_EMAIL` only if you use a verified domain. For analytics, add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (Production only, see [Analytics and Real User Monitoring](#analytics-and-real-user-monitoring)).
+2. Add `RESEND_API_KEY` and `CONTACT_TO_EMAIL` under Project → Settings → Environment Variables. Add `CONTACT_FROM_EMAIL` only if you use a verified domain. For analytics, add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`, and for the dashboard `TURSO_READ_TOKEN` and `ADMIN_PASSWORD` (all Production only, see [Analytics and Real User Monitoring](#analytics-and-real-user-monitoring) and [Dashboard](#dashboard)).
 3. Enable **Web Analytics** and **Speed Insights** in the project dashboard. The components are already in `Layout.astro`.
 4. Optional: add a Firewall rate-limit rule for `/api/contact`.
 
@@ -154,7 +178,7 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
 ├── biome.json                # formatter (pnpm format / pnpm format:check)
 ├── pnpm-workspace.yaml       # pnpm settings, incl. the 3-day minimum release age
 ├── .nvmrc                    # Node 24
-├── .env.example              # RESEND_API_KEY, CONTACT_TO_EMAIL, CONTACT_FROM_EMAIL
+├── .env.example              # Resend, Turso and dashboard variables
 ├── .vscode/                  # Biome as formatter, format on save
 ├── public/
 │   ├── favicon.ico, favicon.svg, apple-touch-icon.png   # made from the GitHub avatar
@@ -168,6 +192,9 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     │   ├── contactErrors.ts  # contact form error codes, shared by the page and the endpoint
     │   ├── analytics.ts      # event names and values shared by the tracker and /api/collect
     │   ├── turso.ts          # minimal Turso HTTP client (fetch, no driver)
+    │   ├── dashboard.ts      # /admin/analytics queries (aggregated in SQL) and their data
+    │   ├── dashboardSample.ts # made-up dashboard data for `pnpm dev` without a database
+    │   ├── adminAuth.ts      # HTTP Basic Auth check for the admin pages
     │   ├── userAgent.ts      # browser and OS families for analytics
     │   └── resend.ts         # minimal Resend API client (fetch, no SDK)
     ├── styles/
@@ -176,9 +203,11 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
     ├── components/           # ResumePage (body shared by / and /es/), Header, Hero (bento tiles),
     │                         # Section, Work, Skills, Contact, Footer, BackToTop, Tracker
+    │   └── admin/            # BarList, DailyChart: server-rendered SVG charts for the dashboard
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/
+        ├── admin/analytics.astro  # password-protected analytics dashboard (never cached)
         └── api/
             ├── contact.ts    # Resend endpoint (Vercel Function)
             └── collect.ts    # analytics events, Web Vitals + errors → Turso (production only)
