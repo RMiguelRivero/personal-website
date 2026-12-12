@@ -82,6 +82,8 @@ export interface SiteCopy {
   ai?: string;
   location?: string;
   stack?: string[];
+  /** The resume as a PDF: a path under public/, e.g. "/cv-en.pdf". Unset: no download links. */
+  cv?: string;
 }
 export interface Resume {
   basics?: Basics;
@@ -103,6 +105,18 @@ const resumes: Record<Lang, Resume> = { en: en as Resume, es: es as Resume };
 export const getResume = (lang: Lang): Resume => resumes[lang] ?? resumes[defaultLang];
 
 export const getSiteCopy = (resume: Resume): SiteCopy | undefined => resume['x-site'];
+
+export interface CvLink {
+  href: string;
+  filename: string;
+}
+
+export const getCvLink = (resume: Resume, lang: Lang): CvLink | undefined => {
+  const href = resume['x-site']?.cv;
+  if (!href) return undefined;
+  const name = (resume.basics?.name ?? '').trim().replace(/\s+/g, '-');
+  return { href, filename: `${name ? `${name}-` : ''}CV-${lang.toUpperCase()}.pdf` };
+};
 
 const formatters = new Map<Lang, Intl.DateTimeFormat>();
 const formatterFor = (lang: Lang) => {

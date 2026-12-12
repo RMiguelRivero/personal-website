@@ -73,6 +73,7 @@ const caption = fill(t('experience.caption'), {
         const year = job.startDate?.slice(0, 4) ?? '';
         const length = duration(job);
         const highlights = job.highlights ?? [];
+        const stack = job.techStack ?? [];
 
         return (
           <li class="job" data-reveal>
@@ -117,6 +118,16 @@ const caption = fill(t('experience.caption'), {
                       <li>{highlight}</li>
                     ))}
                   </ul>
+                )}
+                {stack.length > 0 && (
+                  <div class="stack">
+                    <p class="label">{t('tile.stack')}</p>
+                    <ul class="chip-list">
+                      {stack.map((tech) => (
+                        <li class="chip">{tech}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </div>
             </details>
@@ -302,10 +313,21 @@ const caption = fill(t('experience.caption'), {
     font-size: var(--fs-base);
     line-height: 1.5;
   }
+
+  .stack {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-8);
+  }
+
   .highlights li::before {
     content: "→" / "";
     position: absolute;
     left: 0;
     font-weight: 800;
   }
+  
+  .job-card:not(.tile--lime) .highlights li::before {
+      color: var(--accent);
+  }  
 </style>

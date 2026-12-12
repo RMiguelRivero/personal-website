@@ -1,12 +1,15 @@
 ---
 import { getRelativeLocaleUrl } from 'astro:i18n';
 import { languages, type Lang, i18n } from '../i18n/ui';
+import type { CvLink } from '../lib/resume';
 
 interface Props {
   name?: string;
   links: { href: string; label: string }[];
+  /** PDF download: a pill beside the language switch, and a button in the phone menu. */
+  cv?: CvLink;
 }
-const { name = '', links } = Astro.props;
+const { name = '', links, cv } = Astro.props;
 const { lang, t } = i18n(Astro.currentLocale);
 const locales = Object.keys(languages) as Lang[];
 ---
@@ -20,6 +23,15 @@ const locales = Object.keys(languages) as Lang[];
       </ul>
     </nav>
     <div class="tools">
+      {cv && (
+        <a class="cv-pill" href={cv.href} download={cv.filename} type="application/pdf" aria-label={t('cv.download')} title={t('cv.download')} data-track="cv" data-track-source="header">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"
+          fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+        </svg>
+          <span aria-hidden="true">{t('cv.short')}</span>
+        </a>
+      )}
       <div class="lang-switch" role="group" aria-label={t('lang.switch')}>
         {locales.map((code) => (
           <a
@@ -64,6 +76,14 @@ const locales = Object.keys(languages) as Lang[];
           </a>
         </li>
       ))}
+      {cv && (
+        <li style={`--i:${links.length}`}>
+          <a class="menu-download" href={cv.href} download={cv.filename} type="application/pdf" aria-label={t('cv.download')} data-track="cv" data-track-source="menu">
+            <span class="label" aria-hidden="true">PDF</span>
+            <span class="menu-name" aria-hidden="true">{t('cv.menu')}</span>
+          </a>
+        </li>
+      )}
     </ul>
     <p class="label menu-foot">{t('tile.location')}</p>
   </nav>
@@ -227,6 +247,46 @@ const locales = Object.keys(languages) as Lang[];
     }
   }
 
+  .cv-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 2.25rem;
+    padding-inline: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    background: var(--tile);
+    /* Muted like the nav links and the inactive language; full colour only on hover. */
+    color: var(--fg-muted);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background var(--dur), color var(--dur), border-color var(--dur);
+
+    & svg {
+      transition: translate var(--dur) var(--ease-out);
+    }
+
+    &:hover {
+      border-color: transparent;
+      background: var(--lime);
+      color: var(--on-lime);
+
+      & svg { translate: 0 2px; }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    /* Phones: the menu carries the download instead. */
+    @media (width < 48rem) {
+      @supports selector(:popover-open) { display: none; }
+    }
+  }
+
+
   .icon-btn {
     display: grid;
     place-items: center;
@@ -332,8 +392,8 @@ const locales = Object.keys(languages) as Lang[];
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: end;
-      row-gap: var(--space-8);
-      padding: var(--tile-pad);
+      row-gap: var(--space-4);
+      padding: var(--space-4) var(--tile-pad) var(--space-6);
       border: 1px solid var(--border);
       border-radius: var(--radius-tile);
       background: var(--tile);
@@ -369,6 +429,15 @@ const locales = Object.keys(languages) as Lang[];
 
     & .label {
       grid-column: 1 / -1;
+    }
+
+    /* The CV tile downloads a file rather than jumping to a section: ↓, nudged down on hover. */
+    & .menu-download::after {
+      content: "↓";
+    }
+    & .menu-download:hover::after,
+    & .menu-download:focus-visible::after {
+      translate: 0 0.25rem;
     }
   }
 

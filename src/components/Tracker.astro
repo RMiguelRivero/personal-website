@@ -35,6 +35,7 @@ const enabled = VERCEL_ENV === 'production';
     campaignKeys,
     formResults,
     navSources,
+    cvSources,
     sectionIds,
     socialNetworks,
     type FormResult,
@@ -369,7 +370,7 @@ const enabled = VERCEL_ENV === 'production';
       if (el) sectionObserver.observe(el);
     }
 
-    /* ---------- Clicks: navigation, language, social links, job cards ---------- */
+    /* ---------- Clicks: navigation, language, social links, CV downloads, job cards ---------- */
 
     const expanded = new Set<string>();
     document.addEventListener('click', (event) => {
@@ -408,6 +409,12 @@ const enabled = VERCEL_ENV === 'production';
         case 'social': {
           const network = el.dataset.network;
           if (includes(socialNetworks, network)) track('contact_social_click', { network });
+          break;
+        }
+        case 'cv': {
+          const source = el.dataset.trackSource;
+          // The download leaves the page loaded, so this rides out with the next flush.
+          if (includes(cvSources, source)) track('cv_download', { source });
           break;
         }
       }
