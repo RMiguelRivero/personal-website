@@ -1,0 +1,711 @@
+---
+/**
+ * Private analytics dashboard over the Turso tables written by /api/collect (db/schema.sql).
+ *
+ * - Access: HTTP Basic Auth against ADMIN_PASSWORD (any username). Without it set, the page is
+ *   locked everywhere except `pnpm dev`. Never cached (excluded from ISR in astro.config.mjs).
+ * - Data: read with the read-only TURSO_READ_TOKEN, in one round trip (src/lib/dashboard.ts).
+ *   In `pnpm dev` without a database it shows made-up sample data; `?sample=0` shows the empty state.
+ * - Filters: `?country=ES&device=mobile…` (see filterKeys) narrow every panel. Clicking a row in
+ *   Countries, Cities, Browsers, OS, Devices, Language or Sources adds its filter.
+ * - No client JavaScript: charts are inline SVG, hover details are SVG titles.
+ */
+import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import BarList from '../../components/admin/BarList.astro';
+import DailyChart from '../../components/admin/DailyChart.astro';
+import { AUTH_CHALLENGE, isAuthorized } from '../../lib/adminAuth';
+import {
+  coreVitals,
+  type DashboardData,
+  type Count,
+  emptyDashboard,
+  type Filters,
+  filterKeys,
+  filterNames,
+  loadDashboard,
+  parseFilters,
+  parseRange,
+  ranges,
+  type VitalName,
+  vitalThresholds,
+} from '../../lib/dashboard';
+import { sampleDashboard } from '../../lib/dashboardSample';
+import '../../styles/tokens.css';
+
+export const prerender = false;
+
+const privateHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
+// Locked when no password is set, except on the local dev server.
+const allowed = ADMIN_PASSWORD
+  ? await isAuthorized(Astro.request.headers.get('authorization'), ADMIN_PASSWORD)
+  : import.meta.env.DEV;
+if (!allowed) {
+  return new Response('Authentication required.\n', {
+    status: 401,
+    headers: {
+      ...privateHeaders,
+      'WWW-Authenticate': AUTH_CHALLENGE,
+      'Content-Type': 'text/plain',
+    },
+  });
+}
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+
+const range = parseRange(Astro.url.searchParams.get('range'));
+const filters = parseFilters(Astro.url.searchParams);
+const filtered = Object.keys(filters).length > 0;
+const wantSample = Astro.url.searchParams.get('sample') !== '0';
+
+let data: DashboardData;
+let notice: { tone: 'info' | 'warn'; text: string } | undefined;
+if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
+  try {
+    data = await loadDashboard(
+      { url: TURSO_DATABASE_URL, authToken: TURSO_READ_TOKEN },
+      range,
+      filters,
+    );
+  } catch (error) {
+    console.error('admin/analytics', error instanceof Error ? error.message : error);
+    data = emptyDashboard(range);
+    notice = { tone: 'warn', text: 'Could not read the database. See the runtime logs.' };
+  }
+} else if (import.meta.env.DEV && wantSample) {
+  data = sampleDashboard(range);
+  notice = {
+    tone: 'info',
+    text: 'Sample data: no database is configured, and filters change only the links, not the numbers. Add TURSO_DATABASE_URL and TURSO_READ_TOKEN to .env.local to see real numbers, or open ?sample=0 for the empty state.',
+  };
+} else {
+  data = emptyDashboard(range);
+  notice = {
+    tone: 'warn',
+    text: 'No database configured: set TURSO_DATABASE_URL and TURSO_READ_TOKEN.',
+  };
+}
+
+const { kpis } = data;
+const fmt = new Intl.NumberFormat('en');
+const percent = (part: number, whole: number) =>
+  whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–';
+const duration = (s: number | null) =>
+  s === null
+    ? '–'
+    : s < 60
+      ? `${Math.round(s)} s`
+      : `${Math.floor(s / 60)} m ${Math.round(s % 60)} s`;
+const vitalFormat = (metric: VitalName) => (v: number) =>
+  metric === 'CLS'
+    ? v.toFixed(2)
+    : v >= 1000
+      ? `${(v / 1000).toFixed(1)} s`
+      : `${Math.round(v)} ms`;
+const ratingOf = (metric: VitalName, v: number) =>
+  v <= vitalThresholds[metric].good
+    ? 'good'
+    : v > vitalThresholds[metric].poor
+      ? 'poor'
+      : 'needs improvement';
+const ago = (ms: number) => {
+  const hours = Math.round((Date.now() - ms) / 3_600_000);
+  return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
+};
+/** This page's address with some parameters changed; undefined removes one. */
+const hrefWith = (changes: Record<string, string | undefined>) => {
+  const url = new URL(Astro.url);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === undefined) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  return `${url.pathname}${url.search}`;
+};
+const rangeHref = (r: number) => hrefWith({ range: String(r) });
+/**
+ * Adds a row's filter, unless every part of it is already applied. A new country drops the city
+ * filter, which belongs to the old one.
+ */
+const filterHref = (filter: Filters | undefined) => {
+  if (!filter) return undefined;
+  if (Object.entries(filter).every(([key, value]) => filters[key as keyof Filters] === value)) {
+    return undefined;
+  }
+  const changes: Record<string, string | undefined> = { ...filter };
+  if (filter.country !== undefined && filter.country !== filters.country && !filter.city) {
+    changes.city = undefined;
+  }
+  return hrefWith(changes);
+};
+const linkFor = (item: Count) => filterHref(item.filter);
+const clearHref = hrefWith(Object.fromEntries(filterKeys.map((k) => [k, undefined])));
+/** Below this many page views, percentages swing a lot from one visit to the next. */
+const FEW_VIEWS = 20;
+
+const sectionNames: Record<string, string> = {
+  top: 'Top (hero)',
+  experience: 'Experience',
+  skills: 'Skills',
+  contact: 'Contact',
+};
+const kindNames: Record<string, string> = {
+  ref: 'ref',
+  utm: 'utm',
+  referrer: 'site',
+  direct: '–',
+};
+const funnel = [
+  { label: 'Page views', value: kpis.views },
+  { label: 'Saw contact', value: data.contact.seen },
+  { label: 'Started form', value: data.contact.started },
+  { label: 'Sent message', value: data.contact.succeeded },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Analytics · last {range} days{filtered ? ' · filtered' : ''}</title>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Analytics</h1>
+        <p class="muted">
+          Last {range} days (UTC), {data.days[0]} to {data.days[data.days.length - 1]}
+        </p>
+        <p class="muted small">
+          Click a country, city, browser, OS, device, language or source to filter the whole page.
+        </p>
+      </div>
+      <nav aria-label="Date range">
+        {
+          ranges.map((r) => (
+            <a href={rangeHref(r)} aria-current={r === range ? 'page' : undefined}>
+              {r} days
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    {notice && <p class:list={['notice', notice.tone]} role="status">{notice.text}</p>}
+
+    {
+      filtered && (
+        <section class="filters" aria-label="Active filters">
+          <span class="muted">Only page views with</span>
+          {filterKeys
+            .filter((key) => filters[key] !== undefined)
+            .map((key) => (
+              <a
+                class="chip"
+                href={hrefWith({ [key]: undefined })}
+                aria-label={`Remove filter ${filterNames[key]}: ${filters[key]}`}
+              >
+                {filterNames[key]}: <strong>{filters[key]}</strong>
+                <span aria-hidden="true">×</span>
+              </a>
+            ))}
+          <a class="clear" href={clearHref}>
+            Clear all
+          </a>
+          {kpis.views < FEW_VIEWS && (
+            <span class="muted small">
+              Only {fmt.format(kpis.views)} page views match: treat percentages as rough.
+            </span>
+          )}
+        </section>
+      )
+    }
+
+    <main>
+      <section class="kpis" aria-label="Key figures">
+        <div class="kpi">
+          <span class="kpi-label">Page views</span>
+          <span class="kpi-value">{fmt.format(kpis.views)}</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Visitors</span>
+          <span class="kpi-value">{fmt.format(kpis.visitors)}</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Returning visitors</span>
+          <span class="kpi-value">{fmt.format(kpis.returning)}</span>
+          <span class="kpi-note">{percent(kpis.returning, kpis.visitors)} of visitors</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Median engaged time</span>
+          <span class="kpi-value">{duration(kpis.medianEngaged)}</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Reached contact</span>
+          <span class="kpi-value">{percent(kpis.reachedContact, kpis.views)}</span>
+          <span class="kpi-note">{fmt.format(kpis.reachedContact)} page views</span>
+        </div>
+      </section>
+
+      <section class="panel wide">
+        <h2>Page views per day</h2>
+        <DailyChart points={data.views} label="Page views per day" width={1100} height={220} />
+      </section>
+
+      <section class="panel">
+        <h2>Engaged time</h2>
+        <p class="hint">Visible, active time per page view</p>
+        <BarList items={data.engaged} show="percent" max={Math.max(...data.engaged.map((e) => e.value))} />
+      </section>
+
+      <section class="panel">
+        <h2>How far visitors read</h2>
+        <p class="hint">Share of page views that saw each section</p>
+        <BarList items={data.sections} show="percent" total={kpis.views} max={kpis.views} labels={sectionNames} />
+      </section>
+
+      <section class="panel">
+        <h2>Contact funnel</h2>
+        <p class="hint">Share of page views</p>
+        <BarList items={funnel} show="percent" total={kpis.views} max={kpis.views} />
+        {
+          data.contact.results.length > 0 && (
+            <>
+              <h3>Form results</h3>
+              <BarList items={data.contact.results} />
+            </>
+          )
+        }
+        <h3>Profile clicks</h3>
+        <BarList items={data.contact.social} empty="No profile clicks" />
+      </section>
+
+      <section class="panel">
+        <h2>Jobs opened</h2>
+        <BarList items={data.jobs} />
+        <h3>In-page navigation</h3>
+        <BarList items={data.nav} empty="No navigation clicks" />
+        <h3>Language switches</h3>
+        <BarList items={data.languageSwitches} empty="No language switches" />
+        <p class="muted small">Printed or saved as PDF: {fmt.format(data.prints)}</p>
+      </section>
+
+      <section class="panel wide">
+        <h2>Sources</h2>
+        <p class="hint">
+          <code>?ref=</code> first, then <code>utm_source / utm_campaign</code>, then the referring site.
+        </p>
+        {
+          data.sources.length === 0 ? (
+            <p class="muted">No data yet</p>
+          ) : (
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Type</th>
+                    <th class="num">Page views</th>
+                    <th class="num">Visitors</th>
+                    <th class="num">Reached contact</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.sources.map((s) => (
+                    <tr>
+                      <td>
+                        {filterHref({ source: s.source }) ? (
+                          <a href={filterHref({ source: s.source })}>{s.source}</a>
+                        ) : (
+                          s.source
+                        )}
+                      </td>
+                      <td class="muted">{kindNames[s.kind]}</td>
+                      <td class="num">{fmt.format(s.views)}</td>
+                      <td class="num">{fmt.format(s.visitors)}</td>
+                      <td class="num">{percent(s.reachedContact, s.views)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </section>
+
+      <section class="panel">
+        <h2>Countries</h2>
+        <BarList items={data.countries} linkFor={linkFor} />
+      </section>
+
+      <section class="panel">
+        <h2>Cities</h2>
+        <BarList items={data.cities} linkFor={linkFor} />
+      </section>
+
+      <section class="panel">
+        <h2>Browsers</h2>
+        <BarList items={data.browsers} linkFor={linkFor} />
+        <h3>Operating systems</h3>
+        <BarList items={data.oses} linkFor={linkFor} />
+      </section>
+
+      <section class="panel">
+        <h2>Devices</h2>
+        <BarList items={data.devices} show="percent" linkFor={linkFor} />
+        <h3>Page vs browser language</h3>
+        <BarList items={data.languages} show="percent" linkFor={linkFor} />
+      </section>
+
+      <section class="panel wide">
+        <h2>Web Vitals</h2>
+        <p class="hint">75th percentile over the range, and share of page views rated good</p>
+        {
+          data.vitals.length === 0 ? (
+            <p class="muted">No data yet</p>
+          ) : (
+            <div class="vitals">
+              {data.vitals.map((v) => {
+                const rating = ratingOf(v.metric, v.p75);
+                return (
+                  <div class="vital">
+                    <span class="kpi-label">{v.metric}</span>
+                    <span class="kpi-value">{vitalFormat(v.metric)(v.p75)}</span>
+                    <span class:list={['rating', rating.replace(' ', '-')]}>
+                      <span class="rating-dot" aria-hidden="true" />
+                      {rating}
+                    </span>
+                    <span class="kpi-note">
+                      {percent(v.good, 1)} good · {fmt.format(v.n)} page views
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        }
+      </section>
+
+      {
+        coreVitals.map((metric) => (
+          <section class="panel third">
+            <h2>{metric} p75 per day</h2>
+            <DailyChart
+              points={data.vitalsDaily[metric]}
+              kind="line"
+              width={400}
+              height={240}
+              format={vitalFormat(metric)}
+              refs={[
+                { value: vitalThresholds[metric].good, label: 'good ≤' },
+                { value: vitalThresholds[metric].poor, label: 'poor >' },
+              ]}
+              label={`${metric} 75th percentile per day`}
+            />
+          </section>
+        ))
+      }
+
+      <section class="panel wide">
+        <h2>JavaScript errors</h2>
+        {
+          data.errors.length === 0 ? (
+            <p class="muted">No errors in this range</p>
+          ) : (
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Message</th>
+                    <th>Where</th>
+                    <th class="num">Count</th>
+                    <th class="num">Page views</th>
+                    <th class="num">Last seen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.errors.map((e) => (
+                    <tr>
+                      <td class="message">{e.message}</td>
+                      <td class="muted file">
+                        {e.file ? `${e.file}${e.line === null ? '' : `:${e.line}`}` : '–'}
+                      </td>
+                      <td class="num">{fmt.format(e.count)}</td>
+                      <td class="num">{fmt.format(e.views)}</td>
+                      <td class="num">{ago(e.lastSeen)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </section>
+    </main>
+
+    <footer class="muted small">
+      Visitors are recognized by a hash that changes each UTC month: over 30 or 90 days, someone
+      who visits in two months counts twice, and "returning" means seen on more than one day within
+      a month. Page views are counted when the page sent at least one report.
+    </footer>
+  </body>
+</html>
+
+<style>
+  :root {
+    color-scheme: dark light;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: var(--space-8) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    color: var(--fg);
+    background: var(--bg);
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    letter-spacing: var(--tracking-tight);
+  }
+  h1 {
+    font-size: var(--fs-heading-lg);
+  }
+  h2 {
+    font-size: var(--fs-lg);
+  }
+  h3 {
+    margin-top: var(--space-3);
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+    font-weight: 600;
+  }
+  p {
+    margin: 0;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+  .muted {
+    color: var(--fg-muted);
+  }
+  .small {
+    font-size: var(--fs-xs);
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+  nav {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    background: var(--chip);
+    border-radius: var(--radius-full);
+  }
+  nav a {
+    padding: var(--space-1) var(--space-4);
+    border-radius: var(--radius-full);
+    color: var(--fg);
+    text-decoration: none;
+    font-size: var(--fs-sm);
+  }
+  nav a:hover {
+    background: var(--tile);
+  }
+  nav a[aria-current="page"] {
+    background: var(--accent);
+    color: light-dark(var(--neutral), var(--on-lime));
+    font-weight: 600;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-6);
+    font-size: var(--fs-sm);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--chip);
+    border: 1px solid var(--border-strong);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .chip:hover {
+    border-color: var(--fg-muted);
+  }
+  .clear {
+    color: var(--fg-muted);
+  }
+  td a {
+    color: inherit;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 0.2em;
+  }
+  td a:hover {
+    text-decoration-color: currentColor;
+  }
+  .notice {
+    margin-bottom: var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    font-size: var(--fs-sm);
+  }
+  .notice.warn {
+    border-color: var(--danger);
+  }
+  main {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--bento-gap);
+  }
+  .panel {
+    grid-column: span 3;
+    padding: var(--tile-pad);
+    background: var(--tile);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-tile);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .panel > h3 {
+    margin-bottom: 0;
+  }
+  .panel.wide,
+  .kpis {
+    grid-column: 1 / -1;
+  }
+  .panel.third {
+    grid-column: span 2;
+  }
+  @media (width < 64rem) {
+    .panel,
+    .panel.third {
+      grid-column: 1 / -1;
+    }
+  }
+  .hint {
+    margin-top: calc(-1 * var(--space-2));
+    color: var(--fg-muted);
+    font-size: var(--fs-sm);
+  }
+  .kpis,
+  .vitals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    gap: var(--bento-gap);
+  }
+  .kpi,
+  .vital {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--tile-pad);
+    background: var(--tile);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-tile);
+  }
+  .vital {
+    padding: var(--space-4);
+    background: var(--chip);
+    border: 0;
+    border-radius: var(--radius);
+  }
+  .kpi-label {
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+  }
+  .kpi-value {
+    font-size: var(--fs-heading);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--tracking-tight);
+  }
+  .kpi-note {
+    font-size: var(--fs-xs);
+    color: var(--fg-muted);
+  }
+  .rating {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--fs-sm);
+  }
+  .rating-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--fg-muted);
+  }
+  .rating.good .rating-dot {
+    background: var(--success);
+  }
+  .rating.poor .rating-dot {
+    background: var(--danger);
+  }
+  .rating.needs-improvement .rating-dot {
+    background: light-dark(#b45309, #fcd34d);
+  }
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+  th,
+  td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    text-align: start;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--fg-muted);
+    font-weight: 500;
+  }
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .message {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    word-break: break-word;
+  }
+  .file {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    word-break: break-all;
+  }
+  footer {
+    margin-top: var(--space-8);
+    max-width: 60rem;
+  }
+</style>

@@ -28,14 +28,19 @@ export default defineConfig({
     maxDuration: 10,
     // Emit hashed static assets with immutable cache headers.
     staticHeaders: true,
-    // Cache the SSR resume page at the CDN; revalidate on each deploy.
-    isr: { expiration: 60 * 60 * 24, exclude: [/^\/api\/.+/] },
+    // Cache the SSR resume page at the CDN; revalidate on each deploy. Never cache the API or the
+    // password-protected admin pages: a cached copy would be served to anyone without a password.
+    isr: { expiration: 60 * 60 * 24, exclude: [/^\/api\/.+/, /^\/admin(\/.*)?$/] },
   }),
   env: {
     schema: {
       VERCEL_ENV: envField.string({ context: 'server', access: 'secret', optional: true }),
       TURSO_DATABASE_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
       TURSO_AUTH_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Read-only Turso token for the /admin/analytics dashboard.
+      TURSO_READ_TOKEN: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Password for /admin/analytics (HTTP Basic Auth). Unset: the dashboard stays locked.
+      ADMIN_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
       RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       CONTACT_TO_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
       CONTACT_FROM_EMAIL: envField.string({
