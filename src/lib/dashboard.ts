@@ -19,6 +19,8 @@ export const parseRange = (value: string | null): RangeDays =>
 export interface Count {
   label: string;
   value: number;
+  /** Distinct visitors behind `value`, for the lists that have them. */
+  visitors?: number;
   /** The filter a click on this row applies, for panels that can filter. */
   filter?: Filters;
 }
@@ -210,7 +212,7 @@ const ordered = (labels: readonly string[], rows: Row[]): Count[] => {
   return labels.map((label) => ({ label, value: map.get(label) ?? 0 }));
 };
 
-/** The page's data from the 14 result sets of `resultsFor` (src/lib/dashboardRows.ts). */
+/** The page's data from the result sets of `resultsFor` (src/lib/dashboardRows.ts). */
 export function toDashboard(range: RangeDays, days: string[], results: Row[][]): DashboardData {
   const r = (i: number) => results[i] ?? [];
   const kpi = r(0)[0] ?? [];
@@ -254,6 +256,25 @@ export function toDashboard(range: RangeDays, days: string[], results: Row[][]):
       return [metric, fillDays(days, map, null)];
     }),
   ) as Record<CoreVital, DailyPoint[]>;
+
+  /** Distinct visitors by list and key (result set 14); a list without rows shows no column. */
+  const visitorsOf = (list: string, labelOf: (a: string, b: string) => string) => {
+    const map = new Map<string, number>();
+    for (const row of r(14)) {
+      if (str(row[0]) === list) map.set(labelOf(str(row[1]), str(row[2])), num(row[3]));
+    }
+    return (counts: Count[]): Count[] =>
+      map.size === 0 ? counts : counts.map((c) => ({ ...c, visitors: map.get(c.label) ?? 0 }));
+  };
+  const withCountryVisitors = visitorsOf('country', (a) => a);
+  const withCityVisitors = visitorsOf('city', (country, city) => `${city}, ${country}`);
+  const withBrowserVisitors = visitorsOf('browser', (a) => a);
+  const withOsVisitors = visitorsOf('os', (a) => a);
+  const withDeviceVisitors = visitorsOf('device', (a) => a);
+  const withLanguageVisitors = visitorsOf(
+    'language',
+    (lang, blang) => `Page ${lang.toUpperCase()} · browser ${blang.toUpperCase()}`,
+  );
 
   const medianRow = r(3)[0];
 
@@ -300,21 +321,31 @@ export function toDashboard(range: RangeDays, days: string[], results: Row[][]):
       visitors: num(row[3]),
       reachedContact: num(row[4]),
     })),
-    countries: fold(geo.map((g) => [g.country, g.count, { country: g.country }])).slice(0, 15),
-    cities: fold(
-      geo
-        .filter((g) => g.city)
-        .map((g) => [`${g.city}, ${g.country}`, g.count, { country: g.country, city: g.city }]),
-    ).slice(0, 15),
-    browsers: fold(tech.map((t) => [t.browser, t.count, { browser: t.browser }])),
-    oses: fold(tech.map((t) => [t.os, t.count, { os: t.os }])),
-    devices: fold(perView.map((v) => [v.device, v.count, { device: v.device }])),
-    languages: fold(
-      perView.map((v) => [
-        `Page ${v.lang.toUpperCase()} · browser ${v.browserLang.toUpperCase()}`,
-        v.count,
-        { lang: v.lang, blang: v.browserLang },
-      ]),
+    countries: withCountryVisitors(
+      fold(geo.map((g) => [g.country, g.count, { country: g.country }])).slice(0, 15),
+    ),
+    cities: withCityVisitors(
+      fold(
+        geo
+          .filter((g) => g.city)
+          .map((g) => [`${g.city}, ${g.country}`, g.count, { country: g.country, city: g.city }]),
+      ).slice(0, 15),
+    ),
+    browsers: withBrowserVisitors(
+      fold(tech.map((t) => [t.browser, t.count, { browser: t.browser }])),
+    ),
+    oses: withOsVisitors(fold(tech.map((t) => [t.os, t.count, { os: t.os }]))),
+    devices: withDeviceVisitors(
+      fold(perView.map((v) => [v.device, v.count, { device: v.device }])),
+    ),
+    languages: withLanguageVisitors(
+      fold(
+        perView.map((v) => [
+          `Page ${v.lang.toUpperCase()} · browser ${v.browserLang.toUpperCase()}`,
+          v.count,
+          { lang: v.lang, blang: v.browserLang },
+        ]),
+      ),
     ),
     vitals: r(11)
       .map((row) => ({

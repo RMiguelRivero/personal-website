@@ -15,9 +15,13 @@
  * - Theme: light unless the address has `?theme=dark`. The toggle in the header is a link that
  *   adds or removes it, and every other link keeps it, so it lasts while you click around but is
  *   never stored: a fresh visit is light again.
+ * - Layout: five sections (Overview, Audience, Engagement, Performance, Reliability), each a heading
+ *   and a grid of panels, with a sticky jump menu of anchor links. On phones the shared BackToTop
+ *   button appears once Overview has scrolled away (its `view-timeline` is set on #overview).
  * - No client JavaScript: charts are inline SVG, hover details are SVG titles.
  */
 import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import BackToTop from '../../components/BackToTop.astro';
 import BarList from '../../components/admin/BarList.astro';
 import DailyChart from '../../components/admin/DailyChart.astro';
 import { AUTH_CHALLENGE, isAuthorized } from '../../lib/adminAuth';
@@ -204,7 +208,7 @@ const funnel = [
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Analytics · last {range} days{filtered ? ' · filtered' : ''}</title>
   </head>
-  <body>
+  <body id="top">
     <header>
       <div>
         <h1>Analytics</h1>
@@ -283,227 +287,275 @@ const funnel = [
       )
     }
 
+    <nav class="jump" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#audience">Audience</a>
+      <a href="#engagement">Engagement</a>
+      <a href="#performance">Performance</a>
+      <a href="#reliability">Reliability</a>
+    </nav>
+
     <main>
-      <section class="kpis" aria-label="Key figures">
-        <div class="kpi">
-          <span class="kpi-label">Page views</span>
-          <span class="kpi-value">{fmt.format(kpis.views)}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Visitors</span>
-          <span class="kpi-value">{fmt.format(kpis.visitors)}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Returning visitors</span>
-          <span class="kpi-value">{fmt.format(kpis.returning)}</span>
-          <span class="kpi-note">{percent(kpis.returning, kpis.visitors)} of visitors</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Median engaged time</span>
-          <span class="kpi-value">{duration(kpis.medianEngaged)}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Reached contact</span>
-          <span class="kpi-value">{percent(kpis.reachedContact, kpis.views)}</span>
-          <span class="kpi-note">{fmt.format(kpis.reachedContact)} page views</span>
-        </div>
-      </section>
-
-      <section class="panel wide">
-        <h2>Page views per day</h2>
-        <DailyChart points={data.views} label="Page views per day" width={1100} height={220} />
-      </section>
-
-      <section class="panel">
-        <h2>Engaged time</h2>
-        <p class="hint">Visible, active time per page view</p>
-        <BarList items={data.engaged} show="percent" max={Math.max(...data.engaged.map((e) => e.value))} />
-      </section>
-
-      <section class="panel">
-        <h2>How far visitors read</h2>
-        <p class="hint">Share of page views that saw each section</p>
-        <BarList items={data.sections} show="percent" total={kpis.views} max={kpis.views} labels={sectionNames} />
-      </section>
-
-      <section class="panel">
-        <h2>Contact funnel</h2>
-        <p class="hint">Share of page views</p>
-        <BarList items={funnel} show="percent" total={kpis.views} max={kpis.views} />
-        {
-          data.contact.results.length > 0 && (
-            <>
-              <h3>Form results</h3>
-              <BarList items={data.contact.results} />
-            </>
-          )
-        }
-        <h3>Profile clicks</h3>
-        <BarList items={data.contact.social} empty="No profile clicks" />
-        <h3>CV downloads</h3>
-        <BarList items={data.cvDownloads} empty="No CV downloads" />
-      </section>
-
-      <section class="panel">
-        <h2>Jobs opened</h2>
-        <BarList items={data.jobs} />
-        <h3>In-page navigation</h3>
-        <BarList items={data.nav} empty="No navigation clicks" />
-        <h3>Language switches</h3>
-        <BarList items={data.languageSwitches} empty="No language switches" />
-        <p class="muted small">Printed or saved as PDF: {fmt.format(data.prints)}</p>
-      </section>
-
-      <section class="panel wide">
-        <h2>Sources</h2>
-        <p class="hint">
-          <code>?ref=</code> first, then <code>utm_source / utm_campaign</code>, then the referring site.
-        </p>
-        {
-          data.sources.length === 0 ? (
-            <p class="muted">No data yet</p>
-          ) : (
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Source</th>
-                    <th>Type</th>
-                    <th class="num">Page views</th>
-                    <th class="num">Visitors</th>
-                    <th class="num">Reached contact</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.sources.map((s) => (
-                    <tr>
-                      <td>
-                        {filterHref({ source: s.source }) ? (
-                          <a href={filterHref({ source: s.source })}>{s.source}</a>
-                        ) : (
-                          s.source
-                        )}
-                      </td>
-                      <td class="muted">{kindNames[s.kind]}</td>
-                      <td class="num">{fmt.format(s.views)}</td>
-                      <td class="num">{fmt.format(s.visitors)}</td>
-                      <td class="num">{percent(s.reachedContact, s.views)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <section id="overview" aria-labelledby="overview-title">
+        <hgroup>
+          <h2 id="overview-title">Overview</h2>
+          <p class="muted">Traffic at a glance.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="kpis" aria-label="Key figures">
+            <div class="kpi">
+              <span class="kpi-label">Page views</span>
+              <span class="kpi-value">{fmt.format(kpis.views)}</span>
             </div>
-          )
-        }
-      </section>
-
-      <section class="panel">
-        <h2>Countries</h2>
-        <BarList items={data.countries} linkFor={linkFor} />
-      </section>
-
-      <section class="panel">
-        <h2>Cities</h2>
-        <BarList items={data.cities} linkFor={linkFor} />
-      </section>
-
-      <section class="panel">
-        <h2>Browsers</h2>
-        <BarList items={data.browsers} linkFor={linkFor} />
-        <h3>Operating systems</h3>
-        <BarList items={data.oses} linkFor={linkFor} />
-      </section>
-
-      <section class="panel">
-        <h2>Devices</h2>
-        <BarList items={data.devices} show="percent" linkFor={linkFor} />
-        <h3>Page vs browser language</h3>
-        <BarList items={data.languages} show="percent" linkFor={linkFor} />
-      </section>
-
-      <section class="panel wide">
-        <h2>Web Vitals</h2>
-        <p class="hint">75th percentile over the range, and share of page views rated good</p>
-        {
-          data.vitals.length === 0 ? (
-            <p class="muted">No data yet</p>
-          ) : (
-            <div class="vitals">
-              {data.vitals.map((v) => {
-                const rating = ratingOf(v.metric, v.p75);
-                return (
-                  <div class="vital">
-                    <span class="kpi-label">{v.metric}</span>
-                    <span class="kpi-value">{vitalFormat(v.metric)(v.p75)}</span>
-                    <span class:list={['rating', rating.replace(' ', '-')]}>
-                      <span class="rating-dot" aria-hidden="true" />
-                      {rating}
-                    </span>
-                    <span class="kpi-note">
-                      {percent(v.good, 1)} good · {fmt.format(v.n)} page views
-                    </span>
-                  </div>
-                );
-              })}
+            <div class="kpi">
+              <span class="kpi-label">Visitors</span>
+              <span class="kpi-value">{fmt.format(kpis.visitors)}</span>
             </div>
-          )
-        }
-      </section>
-
-      {
-        coreVitals.map((metric) => (
-          <section class="panel third">
-            <h2>{metric} p75 per day</h2>
-            <DailyChart
-              points={data.vitalsDaily[metric]}
-              kind="line"
-              width={400}
-              height={240}
-              format={vitalFormat(metric)}
-              refs={[
-                { value: vitalThresholds[metric].good, label: 'good ≤' },
-                { value: vitalThresholds[metric].poor, label: 'poor >' },
-              ]}
-              label={`${metric} 75th percentile per day`}
-            />
+            <div class="kpi">
+              <span class="kpi-label">Returning visitors</span>
+              <span class="kpi-value">{fmt.format(kpis.returning)}</span>
+              <span class="kpi-note">{percent(kpis.returning, kpis.visitors)} of visitors</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Median engaged time</span>
+              <span class="kpi-value">{duration(kpis.medianEngaged)}</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Reached contact</span>
+              <span class="kpi-value">{percent(kpis.reachedContact, kpis.views)}</span>
+              <span class="kpi-note">{fmt.format(kpis.reachedContact)} page views</span>
+            </div>
           </section>
-        ))
-      }
 
-      <section class="panel wide">
-        <h2>JavaScript errors</h2>
-        {
-          data.errors.length === 0 ? (
-            <p class="muted">No errors in this range</p>
-          ) : (
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Message</th>
-                    <th>Where</th>
-                    <th class="num">Count</th>
-                    <th class="num">Page views</th>
-                    <th class="num">Last seen</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.errors.map((e) => (
-                    <tr>
-                      <td class="message">{e.message}</td>
-                      <td class="muted file">
-                        {e.file ? `${e.file}${e.line === null ? '' : `:${e.line}`}` : '–'}
-                      </td>
-                      <td class="num">{fmt.format(e.count)}</td>
-                      <td class="num">{fmt.format(e.views)}</td>
-                      <td class="num">{ago(e.lastSeen)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        }
+          <section class="panel wide">
+            <h3>Page views per day</h3>
+            <DailyChart points={data.views} label="Page views per day" width={1100} height={220} />
+          </section>
+        </div>
+      </section>
+
+      <section id="audience" aria-labelledby="audience-title">
+        <hgroup>
+          <h2 id="audience-title">Audience</h2>
+          <p class="muted">Who visits, from where, and on what.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel wide">
+            <h3>Sources</h3>
+            <p class="hint">
+              <code>?ref=</code> first, then <code>utm_source / utm_campaign</code>, then the referring site.
+            </p>
+            {
+              data.sources.length === 0 ? (
+                <p class="muted">No data yet</p>
+              ) : (
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Source</th>
+                        <th>Type</th>
+                        <th class="num">Page views</th>
+                        <th class="num">Visitors</th>
+                        <th class="num">Reached contact</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.sources.map((s) => (
+                        <tr>
+                          <td>
+                            {filterHref({ source: s.source }) ? (
+                              <a href={filterHref({ source: s.source })}>{s.source}</a>
+                            ) : (
+                              s.source
+                            )}
+                          </td>
+                          <td class="muted">{kindNames[s.kind]}</td>
+                          <td class="num">{fmt.format(s.views)}</td>
+                          <td class="num">{fmt.format(s.visitors)}</td>
+                          <td class="num">{percent(s.reachedContact, s.views)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }
+          </section>
+
+          <section class="panel">
+            <h3>Countries</h3>
+            <BarList items={data.countries} unit="Page views" linkFor={linkFor} />
+          </section>
+
+          <section class="panel">
+            <h3>Cities</h3>
+            <BarList items={data.cities} unit="Page views" linkFor={linkFor} />
+          </section>
+
+          <section class="panel">
+            <h3>Browsers</h3>
+            <BarList items={data.browsers} unit="Page views" linkFor={linkFor} />
+            <h4>Operating systems</h4>
+            <BarList items={data.oses} unit="Page views" linkFor={linkFor} />
+          </section>
+
+          <section class="panel">
+            <h3>Devices</h3>
+            <BarList items={data.devices} unit="Page views" linkFor={linkFor} />
+            <h4>Page vs browser language</h4>
+            <BarList items={data.languages} unit="Page views" linkFor={linkFor} />
+          </section>
+        </div>
+      </section>
+
+      <section id="engagement" aria-labelledby="engagement-title">
+        <hgroup>
+          <h2 id="engagement-title">Engagement</h2>
+          <p class="muted">What visitors do on the page.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel">
+            <h3>Engaged time</h3>
+            <p class="hint">Visible, active time per page view</p>
+            <BarList items={data.engaged} unit="Page views" max={Math.max(...data.engaged.map((e) => e.value))} />
+          </section>
+
+          <section class="panel">
+            <h3>How far visitors read</h3>
+            <p class="hint">Share of page views that saw each section</p>
+            <BarList items={data.sections} unit="Page views" total={kpis.views} max={kpis.views} labels={sectionNames} />
+          </section>
+
+          <section class="panel">
+            <h3>Contact funnel</h3>
+            <p class="hint">Share of page views</p>
+            <BarList items={funnel} unit="Page views" total={kpis.views} max={kpis.views} />
+            {
+              data.contact.results.length > 0 && (
+                <>
+                  <h4>Form results</h4>
+                  <BarList items={data.contact.results} />
+                </>
+              )
+            }
+            <h4>Profile clicks</h4>
+            <BarList items={data.contact.social} empty="No profile clicks" />
+            <h4>CV downloads</h4>
+            <BarList items={data.cvDownloads} empty="No CV downloads" />
+          </section>
+
+          <section class="panel">
+            <h3>Jobs opened</h3>
+            <BarList items={data.jobs} />
+            <h4>In-page navigation</h4>
+            <BarList items={data.nav} empty="No navigation clicks" />
+            <h4>Language switches</h4>
+            <BarList items={data.languageSwitches} empty="No language switches" />
+            <p class="muted small">Printed or saved as PDF: {fmt.format(data.prints)}</p>
+          </section>
+        </div>
+      </section>
+
+      <section id="performance" aria-labelledby="performance-title">
+        <hgroup>
+          <h2 id="performance-title">Performance</h2>
+          <p class="muted">How fast the site feels (real-user Web Vitals).</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel wide">
+            <h3>Web Vitals</h3>
+            <p class="hint">75th percentile over the range, and share of page views rated good</p>
+            {
+              data.vitals.length === 0 ? (
+                <p class="muted">No data yet</p>
+              ) : (
+                <div class="vitals">
+                  {data.vitals.map((v) => {
+                    const rating = ratingOf(v.metric, v.p75);
+                    return (
+                      <div class="vital">
+                        <span class="kpi-label">{v.metric}</span>
+                        <span class="kpi-value">{vitalFormat(v.metric)(v.p75)}</span>
+                        <span class:list={['rating', rating.replace(' ', '-')]}>
+                          <span class="rating-dot" aria-hidden="true" />
+                          {rating}
+                        </span>
+                        <span class="kpi-note">
+                          {percent(v.good, 1)} good · {fmt.format(v.n)} page views
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            }
+          </section>
+
+          {
+            coreVitals.map((metric) => (
+              <section class="panel third">
+                <h3>{metric} p75 per day</h3>
+                <DailyChart
+                  points={data.vitalsDaily[metric]}
+                  kind="line"
+                  width={400}
+                  height={240}
+                  format={vitalFormat(metric)}
+                  refs={[
+                    { value: vitalThresholds[metric].good, label: 'good ≤' },
+                    { value: vitalThresholds[metric].poor, label: 'poor >' },
+                  ]}
+                  label={`${metric} 75th percentile per day`}
+                />
+              </section>
+            ))
+          }
+        </div>
+      </section>
+
+      <section id="reliability" aria-labelledby="reliability-title">
+        <hgroup>
+          <h2 id="reliability-title">Reliability</h2>
+          <p class="muted">JavaScript errors reported by visitors’ browsers.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel wide">
+            <h3>JavaScript errors</h3>
+            {
+              data.errors.length === 0 ? (
+                <p class="muted">No errors in this range</p>
+              ) : (
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Message</th>
+                        <th>Where</th>
+                        <th class="num">Count</th>
+                        <th class="num">Page views</th>
+                        <th class="num">Last seen</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.errors.map((e) => (
+                        <tr>
+                          <td class="message">{e.message}</td>
+                          <td class="muted file">
+                            {e.file ? `${e.file}${e.line === null ? '' : `:${e.line}`}` : '–'}
+                          </td>
+                          <td class="num">{fmt.format(e.count)}</td>
+                          <td class="num">{fmt.format(e.views)}</td>
+                          <td class="num">{ago(e.lastSeen)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }
+          </section>
+        </div>
       </section>
     </main>
 
@@ -512,6 +564,8 @@ const funnel = [
       who visits in two months counts twice, and "returning" means seen on more than one day within
       a month. Page views are counted when the page sent at least one report.
     </footer>
+
+    <BackToTop />
   </body>
 </html>
 
@@ -523,9 +577,11 @@ const funnel = [
   * {
     box-sizing: border-box;
   }
+  /* Page title, section title, panel title, and the sub-heading inside a panel. */
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     margin: 0;
     letter-spacing: var(--tracking-tight);
   }
@@ -533,13 +589,24 @@ const funnel = [
     font-size: var(--fs-heading-lg);
   }
   h2 {
-    font-size: var(--fs-lg);
+    font-size: var(--fs-heading);
   }
   h3 {
+    font-size: var(--fs-lg);
+  }
+  h4 {
     margin-top: var(--space-3);
     font-size: var(--fs-sm);
     color: var(--fg-muted);
     font-weight: 600;
+  }
+
+  :root {
+    scroll-behavior: smooth;
+
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
   }
   p {
     margin: 0;
@@ -736,10 +803,67 @@ const funnel = [
       }
     }
 
+    /* Jump menu: sticky so it stays reachable on a long page. */
+    .jump {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      gap: var(--space-1);
+      margin: 0 calc(-1 * var(--gutter)) var(--space-6);
+      padding: var(--space-2) var(--gutter);
+      overflow-x: auto;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+
+      a {
+        padding: var(--space-1) var(--space-4);
+        border-radius: var(--radius-full);
+        color: var(--fg);
+        text-decoration: none;
+        font-size: var(--fs-sm);
+        white-space: nowrap;
+
+        &:hover {
+          background: var(--chip);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: -2px;
+        }
+      }
+    }
+
     main {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: var(--bento-gap);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-12);
+
+      /* The five sections: a heading block, then a grid of panels. */
+      > section {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        scroll-margin-top: 4rem;
+
+        hgroup {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: var(--space-1) var(--space-4);
+        }
+
+        /* BackToTop appears once Overview has scrolled out of view. */
+        &#overview {
+          view-timeline: --back-to-top-after block;
+        }
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: var(--bento-gap);
+      }
 
       .panel {
         grid-column: span 3;
@@ -751,7 +875,7 @@ const funnel = [
         flex-direction: column;
         gap: var(--space-3);
 
-        > h3 {
+        > h4 {
           margin-bottom: 0;
         }
 

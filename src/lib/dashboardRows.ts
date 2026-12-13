@@ -3,7 +3,7 @@
  * from them in TypeScript, so a filter click never reaches the database.
  *
  * Four statements return plain rows for the last 90 days (plus a day, see `rowsSince`). `resultsFor`
- * then builds the 14 result sets that `toDashboard` (src/lib/dashboard.ts) reads. They reproduce,
+ * then builds the result sets that `toDashboard` (src/lib/dashboard.ts) reads. The first 14 reproduce,
  * number for number, what the dashboard's earlier GROUP BY statements returned (see git history),
  * which is why the helpers below mirror SQLite: strings are compared by code unit, as SQLite's
  * binary collation does, NULL sorts before any text or number, and NULL is its own group. Days are
@@ -292,8 +292,9 @@ const CONTACT_EVENTS = new Set([
 ]);
 
 /**
- * The 14 result sets of the dashboard for the range that starts at `since`, narrowed to `filters`,
- * in the order and with the columns `toDashboard` reads (numbered in the comments below).
+ * The result sets of the dashboard for the range that starts at `since`, narrowed to `filters`,
+ * in the order and with the columns `toDashboard` reads (numbered in the comments below). Sets 0-13
+ * match the old SQL; set 14 (distinct visitors per list) is new.
  */
 export function resultsFor(rows: DashboardRows, since: number, filters: Filters): Row[][] {
   const matching = matchingVisits(rows, since, filters);
@@ -413,6 +414,7 @@ export function resultsFor(rows: DashboardRows, since: number, filters: Filters)
       device: maxOf(items.map((e) => e.device)),
       lang: maxOf(items.map((e) => e.lang)),
       blang: blangOf(viewsById.get(String(visit))?.browserLang ?? null),
+      visitor: viewsById.get(String(visit))?.visitor ?? null,
     };
   });
   const devices = groupBy(perVisit, (p) => [p.device, p.lang, p.blang]).map(
@@ -464,6 +466,57 @@ export function resultsFor(rows: DashboardRows, since: number, filters: Filters)
       ],
     );
 
+  // 14. Distinct visitors behind the geo, tech and device lists. Not part of the old SQL: a visitor
+  // who appears under two browsers counts once under each, so these cannot be summed from rows 8-10.
+  // Rows are [list, key, second key, visitors]; page views without a visitor hash are not counted.
+  const visitorCount = (visitors: (string | null)[]) =>
+    distinct(visitors.filter((v): v is string => v !== null));
+  const visitorsBy = (list: string, groups: [Key, (string | null)[]][]): Row[] =>
+    groups.map(
+      ([key, visitors]): Row => [
+        list,
+        String(key[0]),
+        String(key[1] ?? ''),
+        visitorCount(visitors),
+      ],
+    );
+  const viewGroups = (keyOf: (v: ViewRow) => Key) =>
+    groupBy(V, keyOf).map(([key, items]): [Key, (string | null)[]] => [
+      key,
+      items.map((v) => v.visitor),
+    ]);
+  const visitGroups = (keyOf: (p: (typeof perVisit)[number]) => Key) =>
+    groupBy(perVisit, keyOf).map(([key, items]): [Key, (string | null)[]] => [
+      key,
+      items.map((p) => p.visitor),
+    ]);
+  const visitorsRows: Row[] = [
+    ...visitorsBy(
+      'country',
+      viewGroups((v) => [v.country ?? '?']),
+    ),
+    ...visitorsBy(
+      'city',
+      viewGroups((v) => [v.country ?? '?', v.city ?? '']),
+    ),
+    ...visitorsBy(
+      'browser',
+      viewGroups((v) => [v.browser ?? 'Other']),
+    ),
+    ...visitorsBy(
+      'os',
+      viewGroups((v) => [v.os ?? 'Other']),
+    ),
+    ...visitorsBy(
+      'device',
+      visitGroups((p) => [p.device]),
+    ),
+    ...visitorsBy(
+      'language',
+      visitGroups((p) => [p.lang, p.blang]),
+    ),
+  ];
+
   return [
     kpis,
     perDay,
@@ -479,6 +532,7 @@ export function resultsFor(rows: DashboardRows, since: number, filters: Filters)
     vitalsByMetric,
     vitalsDaily,
     errors,
+    visitorsRows,
   ];
 }
 
