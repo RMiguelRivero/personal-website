@@ -12,6 +12,9 @@
  *   database (src/lib/sampleDb.ts), so filters change the numbers. `?sample=0` shows the empty state.
  * - Filters: `?country=ES&device=mobile…` (see filterKeys) narrow every panel. Clicking a row in
  *   Countries, Cities, Browsers, OS, Devices, Language or Sources adds its filter.
+ * - Theme: light unless the address has `?theme=dark`. The toggle in the header is a link that
+ *   adds or removes it, and every other link keeps it, so it lasts while you click around but is
+ *   never stored: a fresh visit is light again.
  * - No client JavaScript: charts are inline SVG, hover details are SVG titles.
  */
 import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
@@ -145,6 +148,8 @@ const hrefWith = (changes: Record<string, string | undefined>) => {
 };
 const rangeHref = (r: number) => hrefWith({ range: String(r) });
 const refreshHref = hrefWith({ refresh: '1' });
+const dark = Astro.url.searchParams.get('theme') === 'dark';
+const themeHref = hrefWith({ theme: dark ? undefined : 'dark' });
 const fetchedAge = (ms: number) => {
   const minutes = Math.floor((now - ms) / 60_000);
   return minutes < 1 ? 'just now' : `${minutes} min ago`;
@@ -190,12 +195,12 @@ const funnel = [
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme={dark ? 'dark' : 'light'}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content={dark ? 'dark' : 'light'} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Analytics · last {range} days{filtered ? ' · filtered' : ''}</title>
   </head>
@@ -217,15 +222,35 @@ const funnel = [
           Click a country, city, browser, OS, device, language or source to filter the whole page.
         </p>
       </div>
-      <nav aria-label="Date range">
-        {
-          ranges.map((r) => (
-            <a href={rangeHref(r)} aria-current={r === range ? 'page' : undefined}>
-              {r} days
-            </a>
-          ))
-        }
-      </nav>
+      <div class="controls">
+        <a
+          class="theme-toggle"
+          href={themeHref}
+          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={dark ? 'Light mode' : 'Dark mode'}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="sun">
+            <circle cx="12" cy="12" r="4" fill="currentColor" />
+            <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path
+                d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+              />
+            </g>
+          </svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="moon">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor" />
+          </svg>
+        </a>
+        <nav aria-label="Date range">
+          {
+            ranges.map((r) => (
+              <a href={rangeHref(r)} aria-current={r === range ? 'page' : undefined}>
+                {r} days
+              </a>
+            ))
+          }
+        </nav>
+      </div>
     </header>
 
     {notice && <p class:list={['notice', notice.tone]} role="status">{notice.text}</p>}
@@ -491,21 +516,12 @@ const funnel = [
 </html>
 
 <style>
-  :root {
-    color-scheme: dark light;
-  }
+  /*
+   * Top-level rules are elements and general-purpose utilities only. Everything else is nested
+   * under the element that holds it, so a class name never leaks outside its own block.
+   */
   * {
     box-sizing: border-box;
-  }
-  body {
-    margin: 0 auto;
-    max-width: 80rem;
-    padding: var(--space-8) var(--gutter) var(--space-16);
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    line-height: 1.45;
-    color: var(--fg);
-    background: var(--bg);
   }
   h1,
   h2,
@@ -532,186 +548,7 @@ const funnel = [
     font-family: var(--font-mono);
     font-size: 0.9em;
   }
-  .muted {
-    color: var(--fg-muted);
-  }
-  .small {
-    font-size: var(--fs-xs);
-  }
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin-bottom: var(--space-6);
-  }
-  nav {
-    display: flex;
-    gap: var(--space-1);
-    padding: var(--space-1);
-    background: var(--chip);
-    border-radius: var(--radius-full);
-  }
-  nav a {
-    padding: var(--space-1) var(--space-4);
-    border-radius: var(--radius-full);
-    color: var(--fg);
-    text-decoration: none;
-    font-size: var(--fs-sm);
-  }
-  nav a:hover {
-    background: var(--tile);
-  }
-  nav a[aria-current="page"] {
-    background: var(--accent);
-    color: light-dark(var(--neutral), var(--on-lime));
-    font-weight: 600;
-  }
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-6);
-    font-size: var(--fs-sm);
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    background: var(--chip);
-    border: 1px solid var(--border-strong);
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .chip:hover {
-    border-color: var(--fg-muted);
-  }
-  .clear {
-    color: var(--fg-muted);
-  }
-  td a {
-    color: inherit;
-    text-decoration-color: var(--border-strong);
-    text-underline-offset: 0.2em;
-  }
-  td a:hover {
-    text-decoration-color: currentColor;
-  }
-  .freshness a {
-    color: inherit;
-    text-decoration-color: var(--border-strong);
-    text-underline-offset: 0.2em;
-  }
-  .notice {
-    margin-bottom: var(--space-6);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong);
-    font-size: var(--fs-sm);
-  }
-  .notice.warn {
-    border-color: var(--danger);
-  }
-  main {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: var(--bento-gap);
-  }
-  .panel {
-    grid-column: span 3;
-    padding: var(--tile-pad);
-    background: var(--tile);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-tile);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-  .panel > h3 {
-    margin-bottom: 0;
-  }
-  .panel.wide,
-  .kpis {
-    grid-column: 1 / -1;
-  }
-  .panel.third {
-    grid-column: span 2;
-  }
-  @media (width < 64rem) {
-    .panel,
-    .panel.third {
-      grid-column: 1 / -1;
-    }
-  }
-  .hint {
-    margin-top: calc(-1 * var(--space-2));
-    color: var(--fg-muted);
-    font-size: var(--fs-sm);
-  }
-  .kpis,
-  .vitals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
-    gap: var(--bento-gap);
-  }
-  .kpi,
-  .vital {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--tile-pad);
-    background: var(--tile);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-tile);
-  }
-  .vital {
-    padding: var(--space-4);
-    background: var(--chip);
-    border: 0;
-    border-radius: var(--radius);
-  }
-  .kpi-label {
-    font-size: var(--fs-sm);
-    color: var(--fg-muted);
-  }
-  .kpi-value {
-    font-size: var(--fs-heading);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: var(--tracking-tight);
-  }
-  .kpi-note {
-    font-size: var(--fs-xs);
-    color: var(--fg-muted);
-  }
-  .rating {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--fs-sm);
-  }
-  .rating-dot {
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: var(--fg-muted);
-  }
-  .rating.good .rating-dot {
-    background: var(--success);
-  }
-  .rating.poor .rating-dot {
-    background: var(--danger);
-  }
-  .rating.needs-improvement .rating-dot {
-    background: light-dark(#b45309, #fcd34d);
-  }
-  .table-wrap {
-    overflow-x: auto;
-  }
+
   table {
     width: 100%;
     border-collapse: collapse;
@@ -728,23 +565,288 @@ const funnel = [
     color: var(--fg-muted);
     font-weight: 500;
   }
+  td {
+    a {
+      color: inherit;
+      text-decoration-color: var(--border-strong);
+      text-underline-offset: 0.2em;
+
+      &:hover {
+        text-decoration-color: currentColor;
+      }
+    }
+
+    &.message {
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      word-break: break-word;
+    }
+    &.file {
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      word-break: break-all;
+    }
+  }
+
+  /* General-purpose utilities */
+  .muted {
+    color: var(--fg-muted);
+  }
+  .small {
+    font-size: var(--fs-xs);
+  }
   .num {
     text-align: end;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .message {
-    font-family: var(--font-mono);
-    font-size: var(--fs-xs);
-    word-break: break-word;
-  }
-  .file {
-    font-family: var(--font-mono);
-    font-size: var(--fs-xs);
-    word-break: break-all;
-  }
-  footer {
-    margin-top: var(--space-8);
-    max-width: 60rem;
+
+  body {
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: var(--space-8) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    color: var(--fg);
+    background: var(--bg);
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+
+      .freshness a {
+        color: inherit;
+        text-decoration-color: var(--border-strong);
+        text-underline-offset: 0.2em;
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-3);
+
+        /* The main page's theme button (src/components/Header.astro): the sun shows in light mode
+           and the moon in dark mode, stacked in one round button. Here it is a link, see the doc
+           comment. */
+        .theme-toggle {
+          display: grid;
+          place-items: center;
+          flex: none;
+          width: 2.25rem;
+          aspect-ratio: 1;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-full);
+          background: var(--tile);
+          color: var(--fg);
+          transition:
+            background var(--dur),
+            color var(--dur),
+            border-color var(--dur);
+
+          &:hover {
+            background: var(--chip);
+          }
+          &:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+          }
+
+          svg {
+            grid-area: 1 / 1;
+            transition: color var(--dur);
+          }
+          .sun {
+            color: light-dark(var(--fg), transparent);
+          }
+          .moon {
+            color: light-dark(transparent, var(--fg));
+          }
+        }
+
+        nav {
+          display: flex;
+          gap: var(--space-1);
+          padding: var(--space-1);
+          background: var(--chip);
+          border-radius: var(--radius-full);
+
+          a {
+            padding: var(--space-1) var(--space-4);
+            border-radius: var(--radius-full);
+            color: var(--fg);
+            text-decoration: none;
+            font-size: var(--fs-sm);
+
+            &:hover {
+              background: var(--tile);
+            }
+            &[aria-current="page"] {
+              background: var(--accent);
+              color: light-dark(var(--neutral), var(--on-lime));
+              font-weight: 600;
+            }
+          }
+        }
+      }
+    }
+
+    .notice {
+      margin-bottom: var(--space-6);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-size: var(--fs-sm);
+
+      &.warn {
+        border-color: var(--danger);
+      }
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+      margin-bottom: var(--space-6);
+      font-size: var(--fs-sm);
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-1) var(--space-3);
+        border-radius: var(--radius-full);
+        background: var(--chip);
+        border: 1px solid var(--border-strong);
+        color: var(--fg);
+        text-decoration: none;
+
+        &:hover {
+          border-color: var(--fg-muted);
+        }
+      }
+      .clear {
+        color: var(--fg-muted);
+      }
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--bento-gap);
+
+      .panel {
+        grid-column: span 3;
+        padding: var(--tile-pad);
+        background: var(--tile);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-tile);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+
+        > h3 {
+          margin-bottom: 0;
+        }
+
+        &.wide {
+          grid-column: 1 / -1;
+        }
+        &.third {
+          grid-column: span 2;
+        }
+
+        @media (width < 64rem) {
+          &,
+          &.third {
+            grid-column: 1 / -1;
+          }
+        }
+
+        .hint {
+          margin-top: calc(-1 * var(--space-2));
+          color: var(--fg-muted);
+          font-size: var(--fs-sm);
+        }
+        .table-wrap {
+          overflow-x: auto;
+        }
+      }
+
+      .kpis {
+        grid-column: 1 / -1;
+      }
+      .kpis,
+      .vitals {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+        gap: var(--bento-gap);
+      }
+
+      .kpi,
+      .vital {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        padding: var(--tile-pad);
+        background: var(--tile);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-tile);
+      }
+      .vital {
+        padding: var(--space-4);
+        background: var(--chip);
+        border: 0;
+        border-radius: var(--radius);
+      }
+      .kpi-label {
+        font-size: var(--fs-sm);
+        color: var(--fg-muted);
+      }
+      .kpi-value {
+        font-size: var(--fs-heading);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: var(--tracking-tight);
+      }
+      .kpi-note {
+        font-size: var(--fs-xs);
+        color: var(--fg-muted);
+      }
+
+      .rating {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--fs-sm);
+
+        .rating-dot {
+          width: 0.6rem;
+          height: 0.6rem;
+          border-radius: 50%;
+          background: var(--fg-muted);
+        }
+        &.good .rating-dot {
+          background: var(--success);
+        }
+        &.poor .rating-dot {
+          background: var(--danger);
+        }
+        &.needs-improvement .rating-dot {
+          background: light-dark(#b45309, #fcd34d);
+        }
+      }
+    }
+
+    footer {
+      margin-top: var(--space-8);
+      max-width: 60rem;
+    }
   }
 </style>
