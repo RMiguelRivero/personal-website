@@ -5,6 +5,12 @@
  */
 import { errorCodes } from './contactErrors';
 
+/**
+ * The `localStorage` key of the owner's opt-out: while it is "1" in a browser, the tracker sends
+ * nothing from it. Set and cleared with `?analytics=off` and `?analytics=on` on any page of the site.
+ */
+export const OPT_OUT_KEY = 'analytics-off';
+
 /** The page's top-level sections, by element id, in page order. */
 export const sectionIds = ['top', 'experience', 'skills', 'contact'] as const;
 export type SectionId = (typeof sectionIds)[number];

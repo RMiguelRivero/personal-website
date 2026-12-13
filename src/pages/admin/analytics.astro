@@ -18,7 +18,9 @@
  * - Layout: five sections (Overview, Audience, Engagement, Performance, Reliability), each a heading
  *   and a grid of panels, with a sticky jump menu of anchor links. On phones the shared BackToTop
  *   button appears once Overview has scrolled away (its `view-timeline` is set on #overview).
- * - No client JavaScript: charts are inline SVG, hover details are SVG titles.
+ * - No client JavaScript for the data: charts are inline SVG, hover details are SVG titles. The one
+ *   script only reads the tracking opt-out flag (see OPT_OUT_KEY) to show whether this browser
+ *   is excluded.
  */
 import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
 import BackToTop from '../../components/BackToTop.astro';
@@ -224,6 +226,12 @@ const funnel = [
         }
         <p class="muted small">
           Click a country, city, browser, OS, device, language or source to filter the whole page.
+        </p>
+        <p class="muted small freshness" data-tracking="excluded" hidden>
+          This browser is excluded from tracking. <a href="/?analytics=on">Include it again</a>
+        </p>
+        <p class="muted small freshness" data-tracking="tracked" hidden>
+          This browser's visits to the site are counted. <a href="/?analytics=off">Exclude it</a>
         </p>
       </div>
       <div class="controls">
@@ -566,6 +574,17 @@ const funnel = [
     </footer>
 
     <BackToTop />
+
+    <script>
+      import { OPT_OUT_KEY } from '../../lib/analytics';
+
+      // The flag lives in this browser only, so the page can only learn it here, not on the server.
+      let excluded = false;
+      try {
+        excluded = localStorage.getItem(OPT_OUT_KEY) === '1';
+      } catch {}
+      document.querySelector(`[data-tracking="${excluded ? 'excluded' : 'tracked'}"]`)?.removeAttribute('hidden');
+    </script>
   </body>
 </html>
 
