@@ -158,77 +158,85 @@ const showDots = kind === 'line' && n <= 31;
 </figure>
 
 <style>
-  .chart {
+  figure {
     margin: 0;
     position: relative;
-  }
-  svg {
-    width: 100%;
-    height: auto;
-    overflow: visible;
-  }
-  .grid {
-    stroke: var(--border);
-    stroke-width: 1;
-  }
-  .axis {
-    fill: var(--fg-muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
-  .column {
-    fill: var(--accent);
-  }
-  .line {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 2;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-  .dot {
-    fill: var(--accent);
-    stroke: var(--tile);
-    stroke-width: 2;
-  }
-  .ref {
-    stroke: var(--fg-muted);
-    stroke-width: 1.5;
-    stroke-dasharray: 6 4;
-  }
-  .ref-label {
-    fill: var(--fg-muted);
-    font-size: 11px;
-  }
-  .hit {
-    fill: transparent;
-  }
-  .hit:hover {
-    fill: color-mix(in oklab, var(--fg) 6%, transparent);
-  }
-  .empty {
-    position: absolute;
-    inset: 40% 0 auto;
-    text-align: center;
-    color: var(--fg-muted);
-    font-size: var(--fs-sm);
-  }
-  details {
-    margin-top: var(--space-2);
-    font-size: var(--fs-xs);
-    color: var(--fg-muted);
-  }
-  summary {
-    cursor: pointer;
-  }
-  table {
-    margin-top: var(--space-2);
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
-  }
-  th,
-  td {
-    text-align: start;
-    padding: 2px var(--space-4) 2px 0;
+
+    .empty {
+      position: absolute;
+      inset: 40% 0 auto;
+      text-align: center;
+      color: var(--fg-muted);
+      font-size: var(--fs-sm);
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+
+      .grid {
+        stroke: var(--border);
+        stroke-width: 1;
+      }
+      .axis {
+        fill: var(--fg-muted);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .column {
+        fill: var(--accent);
+      }
+      .line {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 2;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .dot {
+        fill: var(--accent);
+        stroke: var(--tile);
+        stroke-width: 2;
+      }
+      .ref {
+        stroke: var(--fg-muted);
+        stroke-width: 1.5;
+        stroke-dasharray: 6 4;
+      }
+      .ref-label {
+        fill: var(--fg-muted);
+        font-size: 11px;
+      }
+      .hit {
+        fill: transparent;
+
+        &:hover {
+          fill: color-mix(in oklab, var(--fg) 6%, transparent);
+        }
+      }
+    }
+
+    details {
+      margin-top: var(--space-2);
+      font-size: var(--fs-xs);
+      color: var(--fg-muted);
+
+      summary {
+        cursor: pointer;
+      }
+
+      table {
+        margin-top: var(--space-2);
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+
+        th,
+        td {
+          text-align: start;
+          padding: 2px var(--space-4) 2px 0;
+        }
+      }
+    }
   }
 </style>

@@ -6,7 +6,9 @@ const { t } = i18n(Astro.currentLocale);
 
 <!-- Phones only, no JavaScript. A plain link to #top (the hero): the smooth scroll comes from
      html { scroll-behavior }, which is already instant under reduced motion. It is shown by a
-     scroll-driven animation from the moment #experience reaches the top of the viewport. -->
+     scroll-driven animation from the moment #experience reaches the top of the viewport. Another
+     page can pick its own trigger by giving an element `view-timeline: --back-to-top-after block`
+     (the admin analytics page does this on its Overview section). -->
 <a class="back-to-top" href="#top" data-track="nav" data-track-source="back_to_top" aria-label={t('nav.backToTop')}>
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -56,14 +58,14 @@ const { t } = i18n(Astro.currentLocale);
     @media (width >= 48rem) { display: none; }
   }
 
-  @supports (animation-timeline: view()) and (timeline-scope: --experience) {
+  @supports (animation-timeline: view()) and (timeline-scope: --back-to-top-after) {
     
-    :global(body) { timeline-scope: --experience; }
-    :global(#experience) { view-timeline: --experience block; }
+    :global(body) { timeline-scope: --back-to-top-after; }
+    :global(#experience) { view-timeline: --back-to-top-after block; }
 
     .back-to-top {
       animation: back-to-top-in linear both;
-      animation-timeline: --experience;
+      animation-timeline: --back-to-top-after;
       animation-range: exit-crossing 0% exit-crossing 80px;
 
       @media (prefers-reduced-motion: reduce) {

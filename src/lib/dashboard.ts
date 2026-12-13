@@ -1,14 +1,13 @@
 /**
- * Queries for the /admin/analytics dashboard (src/pages/admin/analytics.astro), over the tables
- * that src/pages/api/collect.ts writes (db/schema.sql).
+ * The /admin/analytics dashboard (src/pages/admin/analytics.astro): its ranges, filters and the
+ * shape of its data, over the tables that src/pages/api/collect.ts writes (db/schema.sql).
  *
- * Every number is aggregated in SQL: one round trip of GROUP BY statements that each return a
- * handful of rows, so a page load reads each row in the range a few times and never ships raw
- * rows to the function. Days are UTC days. Percentiles use the nearest-rank method with window
- * functions, as SQLite has no percentile function.
+ * The rows are read and the numbers computed in src/lib/dashboardRows.ts; `toDashboard` turns
+ * those result sets into what the page shows. Days are UTC days. Percentiles use the nearest-rank
+ * method.
  */
 import { engagedBuckets, sectionIds } from './analytics';
-import { runBatch, type Row, type SqlValue, type Statement } from './turso';
+import type { Row } from './turso';
 
 export const ranges = [7, 30, 90] as const;
 export type RangeDays = (typeof ranges)[number];
@@ -20,6 +19,8 @@ export const parseRange = (value: string | null): RangeDays =>
 export interface Count {
   label: string;
   value: number;
+  /** Distinct visitors behind `value`, for the lists that have them. */
+  visitors?: number;
   /** The filter a click on this row applies, for panels that can filter. */
   filter?: Filters;
 }
@@ -110,8 +111,8 @@ export interface DashboardData {
 
 /* ---------- Range ---------- */
 
-const DAY = 86_400_000;
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const DAY = 86_400_000;
+export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** The range starts at UTC midnight, `range - 1` days before today, so today is included. */
 export const rangeOf = (range: RangeDays, now = Date.now()) => {
@@ -173,157 +174,6 @@ export const parseFilters = (params: URLSearchParams): Filters => {
   return filters;
 };
 
-/* ---------- SQL ---------- */
-
-const day = (column: string) => `date(${column} / 1000, 'unixepoch')`;
-
-/** The label of a page view's source, as the Sources panel shows it and `source=` filters it. */
-const sourceOf = (v: string) =>
-  `coalesce(${v}.ref, ${v}.utm_source || coalesce(' / ' || ${v}.utm_campaign, ''), ${v}.referrer, '(direct)')`;
-
-/** Columns of `visits` (alias fv) and `events` each filter compares with. */
-const visitFilters: Partial<Record<FilterKey, string>> = {
-  country: "coalesce(fv.country, '?')",
-  city: 'fv.city',
-  browser: "coalesce(fv.browser, 'Other')",
-  os: "coalesce(fv.os, 'Other')",
-  blang: "coalesce(lower(substr(fv.browser_lang, 1, 2)), '?')",
-  source: sourceOf('fv'),
-};
-const eventFilters: Partial<Record<FilterKey, string>> = { device: 'device', lang: 'lang' };
-
-/**
- * The page views that match the filters, as SQL plus its arguments, or null without filters.
- * A page view's `visits` row is written with its first report, which can come a little after its
- * first event, so the lookup starts a day early; each query still applies its own range.
- */
-const matchingViews = (filters: Filters, since: number) => {
-  const conditions: string[] = [];
-  const args: SqlValue[] = [];
-  for (const key of filterKeys) {
-    const column = visitFilters[key];
-    if (column && filters[key] !== undefined) {
-      conditions.push(`${column} = ?`);
-      args.push(filters[key]);
-    }
-  }
-  const eventKeys = filterKeys.filter((k) => eventFilters[k] && filters[k] !== undefined);
-  if (eventKeys.length) {
-    conditions.push(
-      'fv.visit IN (SELECT visit FROM events WHERE ts >= ? AND ' +
-        eventKeys.map((k) => `${eventFilters[k]} = ?`).join(' AND ') +
-        ')',
-    );
-    args.push(since - DAY, ...eventKeys.map((k) => filters[k]));
-  }
-  if (!conditions.length) return null;
-  return {
-    sql: `SELECT fv.visit FROM visits fv WHERE fv.ts >= ? AND ${conditions.join(' AND ')}`,
-    args: [since - DAY, ...args],
-  };
-};
-
-const contactSeen =
-  "SELECT DISTINCT visit FROM events WHERE name = 'section_view' AND ts >= $S" +
-  " AND json_extract(props, '$.section') = 'contact'";
-
-/**
- * The statements, in the order `toDashboard` reads them. `$S` binds the start of the range and
- * `$F(column)` adds "and this page view matches the filters" on that column (nothing without
- * filters), so every panel narrows the same way.
- */
-const queries: string[] = [
-  // 0 KPIs. Returning = a visitor hash seen on more than one UTC day.
-  'SELECT count(*), count(DISTINCT visitor),' +
-    ' (SELECT count(*) FROM (SELECT visitor FROM visits' +
-    '   WHERE ts >= $S $F(visit) AND visitor IS NOT NULL' +
-    `   GROUP BY visitor HAVING count(DISTINCT ${day('ts')}) > 1))` +
-    ' FROM visits WHERE ts >= $S $F(visit)',
-  // 1 Page views and visitors per day
-  `SELECT ${day('ts')} AS d, count(*), count(DISTINCT visitor) FROM visits` +
-    ' WHERE ts >= $S $F(visit) GROUP BY d',
-  // 2 Engaged-time buckets
-  "SELECT json_extract(props, '$.bucket') AS b, count(*) FROM events" +
-    " WHERE name = 'engaged_time' AND ts >= $S $F(visit) GROUP BY b",
-  // 3 Median engaged seconds (lower median)
-  'SELECT s FROM (' +
-    " SELECT json_extract(props, '$.seconds') AS s," +
-    "  row_number() OVER (ORDER BY json_extract(props, '$.seconds')) AS rn, count(*) OVER () AS n" +
-    "  FROM events WHERE name = 'engaged_time' AND ts >= $S $F(visit)" +
-    ') WHERE rn = (n + 1) / 2',
-  // 4 Section reach: page views that saw each section
-  "SELECT json_extract(props, '$.section') AS s, count(DISTINCT visit) FROM events" +
-    " WHERE name = 'section_view' AND ts >= $S $F(visit) GROUP BY s",
-  // 5 Jobs opened
-  "SELECT json_extract(props, '$.job') AS j, count(*) FROM events" +
-    " WHERE name = 'job_expand' AND ts >= $S $F(visit) GROUP BY j ORDER BY 2 DESC, j LIMIT 20",
-  // 6 Contact, navigation, language, print and CV download events, with their main property
-  'SELECT name, CASE name' +
-    "  WHEN 'contact_form_submit' THEN json_extract(props, '$.result')" +
-    "  WHEN 'contact_social_click' THEN json_extract(props, '$.network')" +
-    "  WHEN 'nav_click' THEN json_extract(props, '$.source')" +
-    "  WHEN 'cv_download' THEN json_extract(props, '$.source')" +
-    "  WHEN 'language_switch' THEN json_extract(props, '$.from') || ' → ' || json_extract(props, '$.to')" +
-    "  ELSE '' END AS detail, count(*), count(DISTINCT visit)" +
-    ' FROM events WHERE ts >= $S $F(visit) AND name IN (' +
-    "  'contact_form_start', 'contact_form_submit', 'contact_social_click', 'nav_click'," +
-    "  'language_switch', 'page_print', 'cv_download')" +
-    ' GROUP BY name, detail',
-  // 7 Sources: ref first, then utm_source (with campaign), then the referring site
-  "SELECT CASE WHEN v.ref IS NOT NULL THEN 'ref' WHEN v.utm_source IS NOT NULL THEN 'utm'" +
-    "  WHEN v.referrer IS NOT NULL THEN 'referrer' ELSE 'direct' END AS kind," +
-    `  ${sourceOf('v')} AS source, count(*), count(DISTINCT v.visitor), count(c.visit)` +
-    ` FROM visits v LEFT JOIN (${contactSeen}) c ON c.visit = v.visit` +
-    ' WHERE v.ts >= $S $F(v.visit) GROUP BY kind, source ORDER BY 3 DESC, source LIMIT 25',
-  // 8 Country and city
-  "SELECT coalesce(country, '?'), coalesce(city, ''), count(*) FROM visits" +
-    ' WHERE ts >= $S $F(visit) GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 200',
-  // 9 Browser and OS families
-  "SELECT coalesce(browser, 'Other'), coalesce(os, 'Other'), count(*) FROM visits" +
-    ' WHERE ts >= $S $F(visit) GROUP BY 1, 2',
-  // 10 Device and page language (stored on events) by browser language (stored on visits)
-  "SELECT p.device, p.lang, coalesce(lower(substr(v.browser_lang, 1, 2)), '?'), count(*)" +
-    ' FROM (SELECT visit, max(device) AS device, max(lang) AS lang FROM events' +
-    '  WHERE ts >= $S $F(visit) GROUP BY visit) p' +
-    ' LEFT JOIN visits v ON v.visit = p.visit GROUP BY 1, 2, 3',
-  // 11 Web Vitals over the range: p75 and share rated good and poor
-  'SELECT metric, value, n, good, poor FROM (' +
-    ' SELECT metric, value, row_number() OVER w AS rn, count(*) OVER p AS n,' +
-    "  avg(rating = 'good') OVER p AS good, avg(rating = 'poor') OVER p AS poor" +
-    ' FROM vitals WHERE ts >= $S $F(visit)' +
-    ' WINDOW p AS (PARTITION BY metric), w AS (p ORDER BY value)' +
-    ') WHERE rn = (3 * n + 3) / 4',
-  // 12 p75 per day of LCP, INP and CLS
-  'SELECT metric, d, value, n FROM (' +
-    ` SELECT metric, ${day('ts')} AS d, value,` +
-    '  row_number() OVER w AS rn, count(*) OVER p AS n' +
-    " FROM vitals WHERE ts >= $S $F(visit) AND metric IN ('LCP', 'INP', 'CLS')" +
-    ` WINDOW p AS (PARTITION BY metric, ${day('ts')}), w AS (p ORDER BY value)` +
-    ') WHERE rn = (3 * n + 3) / 4',
-  // 13 Top errors
-  "SELECT message, coalesce(file, ''), line, count(*), count(DISTINCT visit), max(ts) FROM errors" +
-    ' WHERE ts >= $S $F(visit) GROUP BY message, file, line ORDER BY 4 DESC, 6 DESC LIMIT 10',
-];
-
-/** Turns a template into SQL with `?` placeholders and its arguments, in order. */
-const compile = (template: string, since: number, filters: Filters): Statement => {
-  const match = matchingViews(filters, since);
-  const args: SqlValue[] = [];
-  const sql = template.replace(/\$S\b|\$F\(([\w.]+)\)/g, (token, column?: string) => {
-    if (token === '$S') {
-      args.push(since);
-      return '?';
-    }
-    if (!match) return '';
-    args.push(...match.args);
-    return `AND ${column} IN (${match.sql})`;
-  });
-  return { sql, args };
-};
-
-export const statementsFor = (since: number, filters: Filters = {}): Statement[] =>
-  queries.map((q) => compile(q, since, filters));
-
 /* ---------- Rows → data ---------- */
 
 const num = (v: Row[number] | undefined) => (v === null || v === undefined ? 0 : Number(v));
@@ -362,6 +212,7 @@ const ordered = (labels: readonly string[], rows: Row[]): Count[] => {
   return labels.map((label) => ({ label, value: map.get(label) ?? 0 }));
 };
 
+/** The page's data from the result sets of `resultsFor` (src/lib/dashboardRows.ts). */
 export function toDashboard(range: RangeDays, days: string[], results: Row[][]): DashboardData {
   const r = (i: number) => results[i] ?? [];
   const kpi = r(0)[0] ?? [];
@@ -405,6 +256,25 @@ export function toDashboard(range: RangeDays, days: string[], results: Row[][]):
       return [metric, fillDays(days, map, null)];
     }),
   ) as Record<CoreVital, DailyPoint[]>;
+
+  /** Distinct visitors by list and key (result set 14); a list without rows shows no column. */
+  const visitorsOf = (list: string, labelOf: (a: string, b: string) => string) => {
+    const map = new Map<string, number>();
+    for (const row of r(14)) {
+      if (str(row[0]) === list) map.set(labelOf(str(row[1]), str(row[2])), num(row[3]));
+    }
+    return (counts: Count[]): Count[] =>
+      map.size === 0 ? counts : counts.map((c) => ({ ...c, visitors: map.get(c.label) ?? 0 }));
+  };
+  const withCountryVisitors = visitorsOf('country', (a) => a);
+  const withCityVisitors = visitorsOf('city', (country, city) => `${city}, ${country}`);
+  const withBrowserVisitors = visitorsOf('browser', (a) => a);
+  const withOsVisitors = visitorsOf('os', (a) => a);
+  const withDeviceVisitors = visitorsOf('device', (a) => a);
+  const withLanguageVisitors = visitorsOf(
+    'language',
+    (lang, blang) => `Page ${lang.toUpperCase()} · browser ${blang.toUpperCase()}`,
+  );
 
   const medianRow = r(3)[0];
 
@@ -451,21 +321,31 @@ export function toDashboard(range: RangeDays, days: string[], results: Row[][]):
       visitors: num(row[3]),
       reachedContact: num(row[4]),
     })),
-    countries: fold(geo.map((g) => [g.country, g.count, { country: g.country }])).slice(0, 15),
-    cities: fold(
-      geo
-        .filter((g) => g.city)
-        .map((g) => [`${g.city}, ${g.country}`, g.count, { country: g.country, city: g.city }]),
-    ).slice(0, 15),
-    browsers: fold(tech.map((t) => [t.browser, t.count, { browser: t.browser }])),
-    oses: fold(tech.map((t) => [t.os, t.count, { os: t.os }])),
-    devices: fold(perView.map((v) => [v.device, v.count, { device: v.device }])),
-    languages: fold(
-      perView.map((v) => [
-        `Page ${v.lang.toUpperCase()} · browser ${v.browserLang.toUpperCase()}`,
-        v.count,
-        { lang: v.lang, blang: v.browserLang },
-      ]),
+    countries: withCountryVisitors(
+      fold(geo.map((g) => [g.country, g.count, { country: g.country }])).slice(0, 15),
+    ),
+    cities: withCityVisitors(
+      fold(
+        geo
+          .filter((g) => g.city)
+          .map((g) => [`${g.city}, ${g.country}`, g.count, { country: g.country, city: g.city }]),
+      ).slice(0, 15),
+    ),
+    browsers: withBrowserVisitors(
+      fold(tech.map((t) => [t.browser, t.count, { browser: t.browser }])),
+    ),
+    oses: withOsVisitors(fold(tech.map((t) => [t.os, t.count, { os: t.os }]))),
+    devices: withDeviceVisitors(
+      fold(perView.map((v) => [v.device, v.count, { device: v.device }])),
+    ),
+    languages: withLanguageVisitors(
+      fold(
+        perView.map((v) => [
+          `Page ${v.lang.toUpperCase()} · browser ${v.browserLang.toUpperCase()}`,
+          v.count,
+          { lang: v.lang, blang: v.browserLang },
+        ]),
+      ),
     ),
     vitals: r(11)
       .map((row) => ({
@@ -497,15 +377,3 @@ export const emptyDashboard = (range: RangeDays, now = Date.now()): DashboardDat
   const { days } = rangeOf(range, now);
   return toDashboard(range, days, []);
 };
-
-/** Reads the whole dashboard, narrowed to `filters`, in one round trip. Throws when Turso fails. */
-export async function loadDashboard(
-  db: { url: string; authToken: string },
-  range: RangeDays,
-  filters: Filters = {},
-  now = Date.now(),
-): Promise<DashboardData> {
-  const { since, days } = rangeOf(range, now);
-  const results = await runBatch({ ...db, timeoutMs: 8000 }, statementsFor(since, filters));
-  return toDashboard(range, days, results);
-}

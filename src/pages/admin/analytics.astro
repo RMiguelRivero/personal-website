@@ -4,16 +4,28 @@
  *
  * - Access: HTTP Basic Auth against ADMIN_PASSWORD (any username). Without it set, the page is
  *   locked everywhere except `pnpm dev`. Never cached (excluded from ISR in astro.config.mjs).
- * - Data: read with the read-only TURSO_READ_TOKEN, in one round trip (src/lib/dashboard.ts).
- *   In `pnpm dev` without a database it shows made-up sample data; `?sample=0` shows the empty state.
+ * - Data: the read-only TURSO_READ_TOKEN reads plain rows for the last 90 days, cached on the server
+ *   for 5 minutes (src/lib/dashboardCache.ts). The numbers are computed from those rows in
+ *   src/lib/dashboardRows.ts, so filter clicks never reach the database. `?refresh=1` skips the
+ *   cache and redirects back without the parameter.
+ *   In `pnpm dev` without a database, the sample runs the same row queries on an in-memory SQLite
+ *   database (src/lib/sampleDb.ts), so filters change the numbers. `?sample=0` shows the empty state.
  * - Filters: `?country=ES&device=mobile…` (see filterKeys) narrow every panel. Clicking a row in
  *   Countries, Cities, Browsers, OS, Devices, Language or Sources adds its filter.
+ * - Theme: light unless the address has `?theme=dark`. The toggle in the header is a link that
+ *   adds or removes it, and every other link keeps it, so it lasts while you click around but is
+ *   never stored: a fresh visit is light again.
+ * - Layout: five sections (Overview, Audience, Engagement, Performance, Reliability), each a heading
+ *   and a grid of panels, with a sticky jump menu of anchor links. On phones the shared BackToTop
+ *   button appears once Overview has scrolled away (its `view-timeline` is set on #overview).
  * - No client JavaScript: charts are inline SVG, hover details are SVG titles.
  */
 import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import BackToTop from '../../components/BackToTop.astro';
 import BarList from '../../components/admin/BarList.astro';
 import DailyChart from '../../components/admin/DailyChart.astro';
 import { AUTH_CHALLENGE, isAuthorized } from '../../lib/adminAuth';
+import { getDashboardRows } from '../../lib/dashboardCache';
 import {
   coreVitals,
   type DashboardData,
@@ -22,14 +34,13 @@ import {
   type Filters,
   filterKeys,
   filterNames,
-  loadDashboard,
   parseFilters,
   parseRange,
   ranges,
   type VitalName,
   vitalThresholds,
 } from '../../lib/dashboard';
-import { sampleDashboard } from '../../lib/dashboardSample';
+import { dashboardFromRows } from '../../lib/dashboardRows';
 import '../../styles/tokens.css';
 
 export const prerender = false;
@@ -55,30 +66,46 @@ if (!allowed) {
 }
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 
+const now = Date.now();
 const range = parseRange(Astro.url.searchParams.get('range'));
 const filters = parseFilters(Astro.url.searchParams);
 const filtered = Object.keys(filters).length > 0;
 const wantSample = Astro.url.searchParams.get('sample') !== '0';
+const refresh = Astro.url.searchParams.has('refresh');
 
 let data: DashboardData;
+let fetchedAt: number | undefined;
 let notice: { tone: 'info' | 'warn'; text: string } | undefined;
 if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
   try {
-    data = await loadDashboard(
+    const { rows } = await getDashboardRows(
       { url: TURSO_DATABASE_URL, authToken: TURSO_READ_TOKEN },
-      range,
-      filters,
+      now,
+      { refresh },
     );
+    if (refresh) {
+      // Fresh rows are cached now: show this page again without the parameter, so it never
+      // sticks to the page's links.
+      const location = new URL(Astro.url);
+      location.searchParams.delete('refresh');
+      return new Response(null, {
+        status: 303,
+        headers: { ...privateHeaders, Location: `${location.pathname}${location.search}` },
+      });
+    }
+    data = dashboardFromRows(rows, range, filters, now);
+    fetchedAt = rows.fetchedAt;
   } catch (error) {
     console.error('admin/analytics', error instanceof Error ? error.message : error);
     data = emptyDashboard(range);
     notice = { tone: 'warn', text: 'Could not read the database. See the runtime logs.' };
   }
 } else if (import.meta.env.DEV && wantSample) {
-  data = sampleDashboard(range);
+  const { sampleRows } = await import('../../lib/sampleDb');
+  data = dashboardFromRows(sampleRows(now), range, filters, now);
   notice = {
     tone: 'info',
-    text: 'Sample data: no database is configured, and filters change only the links, not the numbers. Add TURSO_DATABASE_URL and TURSO_READ_TOKEN to .env.local to see real numbers, or open ?sample=0 for the empty state.',
+    text: 'Sample data: no database is configured. Add TURSO_DATABASE_URL and TURSO_READ_TOKEN to .env.local to see real numbers, or open ?sample=0 for the empty state.',
   };
 } else {
   data = emptyDashboard(range);
@@ -124,6 +151,13 @@ const hrefWith = (changes: Record<string, string | undefined>) => {
   return `${url.pathname}${url.search}`;
 };
 const rangeHref = (r: number) => hrefWith({ range: String(r) });
+const refreshHref = hrefWith({ refresh: '1' });
+const dark = Astro.url.searchParams.get('theme') === 'dark';
+const themeHref = hrefWith({ theme: dark ? undefined : 'dark' });
+const fetchedAge = (ms: number) => {
+  const minutes = Math.floor((now - ms) / 60_000);
+  return minutes < 1 ? 'just now' : `${minutes} min ago`;
+};
 /**
  * Adds a row's filter, unless every part of it is already applied. A new country drops the city
  * filter, which belongs to the old one.
@@ -165,35 +199,62 @@ const funnel = [
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme={dark ? 'dark' : 'light'}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content={dark ? 'dark' : 'light'} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Analytics · last {range} days{filtered ? ' · filtered' : ''}</title>
   </head>
-  <body>
+  <body id="top">
     <header>
       <div>
         <h1>Analytics</h1>
         <p class="muted">
           Last {range} days (UTC), {data.days[0]} to {data.days[data.days.length - 1]}
         </p>
+        {
+          fetchedAt !== undefined && (
+            <p class="muted small freshness">
+              Data from {fetchedAge(fetchedAt)} · <a href={refreshHref}>Refresh</a>
+            </p>
+          )
+        }
         <p class="muted small">
           Click a country, city, browser, OS, device, language or source to filter the whole page.
         </p>
       </div>
-      <nav aria-label="Date range">
-        {
-          ranges.map((r) => (
-            <a href={rangeHref(r)} aria-current={r === range ? 'page' : undefined}>
-              {r} days
-            </a>
-          ))
-        }
-      </nav>
+      <div class="controls">
+        <a
+          class="theme-toggle"
+          href={themeHref}
+          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={dark ? 'Light mode' : 'Dark mode'}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="sun">
+            <circle cx="12" cy="12" r="4" fill="currentColor" />
+            <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path
+                d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+              />
+            </g>
+          </svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="moon">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor" />
+          </svg>
+        </a>
+        <nav aria-label="Date range">
+          {
+            ranges.map((r) => (
+              <a href={rangeHref(r)} aria-current={r === range ? 'page' : undefined}>
+                {r} days
+              </a>
+            ))
+          }
+        </nav>
+      </div>
     </header>
 
     {notice && <p class:list={['notice', notice.tone]} role="status">{notice.text}</p>}
@@ -226,227 +287,275 @@ const funnel = [
       )
     }
 
+    <nav class="jump" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#audience">Audience</a>
+      <a href="#engagement">Engagement</a>
+      <a href="#performance">Performance</a>
+      <a href="#reliability">Reliability</a>
+    </nav>
+
     <main>
-      <section class="kpis" aria-label="Key figures">
-        <div class="kpi">
-          <span class="kpi-label">Page views</span>
-          <span class="kpi-value">{fmt.format(kpis.views)}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Visitors</span>
-          <span class="kpi-value">{fmt.format(kpis.visitors)}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Returning visitors</span>
-          <span class="kpi-value">{fmt.format(kpis.returning)}</span>
-          <span class="kpi-note">{percent(kpis.returning, kpis.visitors)} of visitors</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Median engaged time</span>
-          <span class="kpi-value">{duration(kpis.medianEngaged)}</span>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Reached contact</span>
-          <span class="kpi-value">{percent(kpis.reachedContact, kpis.views)}</span>
-          <span class="kpi-note">{fmt.format(kpis.reachedContact)} page views</span>
-        </div>
-      </section>
-
-      <section class="panel wide">
-        <h2>Page views per day</h2>
-        <DailyChart points={data.views} label="Page views per day" width={1100} height={220} />
-      </section>
-
-      <section class="panel">
-        <h2>Engaged time</h2>
-        <p class="hint">Visible, active time per page view</p>
-        <BarList items={data.engaged} show="percent" max={Math.max(...data.engaged.map((e) => e.value))} />
-      </section>
-
-      <section class="panel">
-        <h2>How far visitors read</h2>
-        <p class="hint">Share of page views that saw each section</p>
-        <BarList items={data.sections} show="percent" total={kpis.views} max={kpis.views} labels={sectionNames} />
-      </section>
-
-      <section class="panel">
-        <h2>Contact funnel</h2>
-        <p class="hint">Share of page views</p>
-        <BarList items={funnel} show="percent" total={kpis.views} max={kpis.views} />
-        {
-          data.contact.results.length > 0 && (
-            <>
-              <h3>Form results</h3>
-              <BarList items={data.contact.results} />
-            </>
-          )
-        }
-        <h3>Profile clicks</h3>
-        <BarList items={data.contact.social} empty="No profile clicks" />
-        <h3>CV downloads</h3>
-        <BarList items={data.cvDownloads} empty="No CV downloads" />
-      </section>
-
-      <section class="panel">
-        <h2>Jobs opened</h2>
-        <BarList items={data.jobs} />
-        <h3>In-page navigation</h3>
-        <BarList items={data.nav} empty="No navigation clicks" />
-        <h3>Language switches</h3>
-        <BarList items={data.languageSwitches} empty="No language switches" />
-        <p class="muted small">Printed or saved as PDF: {fmt.format(data.prints)}</p>
-      </section>
-
-      <section class="panel wide">
-        <h2>Sources</h2>
-        <p class="hint">
-          <code>?ref=</code> first, then <code>utm_source / utm_campaign</code>, then the referring site.
-        </p>
-        {
-          data.sources.length === 0 ? (
-            <p class="muted">No data yet</p>
-          ) : (
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Source</th>
-                    <th>Type</th>
-                    <th class="num">Page views</th>
-                    <th class="num">Visitors</th>
-                    <th class="num">Reached contact</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.sources.map((s) => (
-                    <tr>
-                      <td>
-                        {filterHref({ source: s.source }) ? (
-                          <a href={filterHref({ source: s.source })}>{s.source}</a>
-                        ) : (
-                          s.source
-                        )}
-                      </td>
-                      <td class="muted">{kindNames[s.kind]}</td>
-                      <td class="num">{fmt.format(s.views)}</td>
-                      <td class="num">{fmt.format(s.visitors)}</td>
-                      <td class="num">{percent(s.reachedContact, s.views)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <section id="overview" aria-labelledby="overview-title">
+        <hgroup>
+          <h2 id="overview-title">Overview</h2>
+          <p class="muted">Traffic at a glance.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="kpis" aria-label="Key figures">
+            <div class="kpi">
+              <span class="kpi-label">Page views</span>
+              <span class="kpi-value">{fmt.format(kpis.views)}</span>
             </div>
-          )
-        }
-      </section>
-
-      <section class="panel">
-        <h2>Countries</h2>
-        <BarList items={data.countries} linkFor={linkFor} />
-      </section>
-
-      <section class="panel">
-        <h2>Cities</h2>
-        <BarList items={data.cities} linkFor={linkFor} />
-      </section>
-
-      <section class="panel">
-        <h2>Browsers</h2>
-        <BarList items={data.browsers} linkFor={linkFor} />
-        <h3>Operating systems</h3>
-        <BarList items={data.oses} linkFor={linkFor} />
-      </section>
-
-      <section class="panel">
-        <h2>Devices</h2>
-        <BarList items={data.devices} show="percent" linkFor={linkFor} />
-        <h3>Page vs browser language</h3>
-        <BarList items={data.languages} show="percent" linkFor={linkFor} />
-      </section>
-
-      <section class="panel wide">
-        <h2>Web Vitals</h2>
-        <p class="hint">75th percentile over the range, and share of page views rated good</p>
-        {
-          data.vitals.length === 0 ? (
-            <p class="muted">No data yet</p>
-          ) : (
-            <div class="vitals">
-              {data.vitals.map((v) => {
-                const rating = ratingOf(v.metric, v.p75);
-                return (
-                  <div class="vital">
-                    <span class="kpi-label">{v.metric}</span>
-                    <span class="kpi-value">{vitalFormat(v.metric)(v.p75)}</span>
-                    <span class:list={['rating', rating.replace(' ', '-')]}>
-                      <span class="rating-dot" aria-hidden="true" />
-                      {rating}
-                    </span>
-                    <span class="kpi-note">
-                      {percent(v.good, 1)} good · {fmt.format(v.n)} page views
-                    </span>
-                  </div>
-                );
-              })}
+            <div class="kpi">
+              <span class="kpi-label">Visitors</span>
+              <span class="kpi-value">{fmt.format(kpis.visitors)}</span>
             </div>
-          )
-        }
-      </section>
-
-      {
-        coreVitals.map((metric) => (
-          <section class="panel third">
-            <h2>{metric} p75 per day</h2>
-            <DailyChart
-              points={data.vitalsDaily[metric]}
-              kind="line"
-              width={400}
-              height={240}
-              format={vitalFormat(metric)}
-              refs={[
-                { value: vitalThresholds[metric].good, label: 'good ≤' },
-                { value: vitalThresholds[metric].poor, label: 'poor >' },
-              ]}
-              label={`${metric} 75th percentile per day`}
-            />
+            <div class="kpi">
+              <span class="kpi-label">Returning visitors</span>
+              <span class="kpi-value">{fmt.format(kpis.returning)}</span>
+              <span class="kpi-note">{percent(kpis.returning, kpis.visitors)} of visitors</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Median engaged time</span>
+              <span class="kpi-value">{duration(kpis.medianEngaged)}</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Reached contact</span>
+              <span class="kpi-value">{percent(kpis.reachedContact, kpis.views)}</span>
+              <span class="kpi-note">{fmt.format(kpis.reachedContact)} page views</span>
+            </div>
           </section>
-        ))
-      }
 
-      <section class="panel wide">
-        <h2>JavaScript errors</h2>
-        {
-          data.errors.length === 0 ? (
-            <p class="muted">No errors in this range</p>
-          ) : (
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Message</th>
-                    <th>Where</th>
-                    <th class="num">Count</th>
-                    <th class="num">Page views</th>
-                    <th class="num">Last seen</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.errors.map((e) => (
-                    <tr>
-                      <td class="message">{e.message}</td>
-                      <td class="muted file">
-                        {e.file ? `${e.file}${e.line === null ? '' : `:${e.line}`}` : '–'}
-                      </td>
-                      <td class="num">{fmt.format(e.count)}</td>
-                      <td class="num">{fmt.format(e.views)}</td>
-                      <td class="num">{ago(e.lastSeen)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        }
+          <section class="panel wide">
+            <h3>Page views per day</h3>
+            <DailyChart points={data.views} label="Page views per day" width={1100} height={220} />
+          </section>
+        </div>
+      </section>
+
+      <section id="audience" aria-labelledby="audience-title">
+        <hgroup>
+          <h2 id="audience-title">Audience</h2>
+          <p class="muted">Who visits, from where, and on what.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel wide">
+            <h3>Sources</h3>
+            <p class="hint">
+              <code>?ref=</code> first, then <code>utm_source / utm_campaign</code>, then the referring site.
+            </p>
+            {
+              data.sources.length === 0 ? (
+                <p class="muted">No data yet</p>
+              ) : (
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Source</th>
+                        <th>Type</th>
+                        <th class="num">Page views</th>
+                        <th class="num">Visitors</th>
+                        <th class="num">Reached contact</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.sources.map((s) => (
+                        <tr>
+                          <td>
+                            {filterHref({ source: s.source }) ? (
+                              <a href={filterHref({ source: s.source })}>{s.source}</a>
+                            ) : (
+                              s.source
+                            )}
+                          </td>
+                          <td class="muted">{kindNames[s.kind]}</td>
+                          <td class="num">{fmt.format(s.views)}</td>
+                          <td class="num">{fmt.format(s.visitors)}</td>
+                          <td class="num">{percent(s.reachedContact, s.views)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }
+          </section>
+
+          <section class="panel">
+            <h3>Countries</h3>
+            <BarList items={data.countries} unit="Page views" linkFor={linkFor} />
+          </section>
+
+          <section class="panel">
+            <h3>Cities</h3>
+            <BarList items={data.cities} unit="Page views" linkFor={linkFor} />
+          </section>
+
+          <section class="panel">
+            <h3>Browsers</h3>
+            <BarList items={data.browsers} unit="Page views" linkFor={linkFor} />
+            <h4>Operating systems</h4>
+            <BarList items={data.oses} unit="Page views" linkFor={linkFor} />
+          </section>
+
+          <section class="panel">
+            <h3>Devices</h3>
+            <BarList items={data.devices} unit="Page views" linkFor={linkFor} />
+            <h4>Page vs browser language</h4>
+            <BarList items={data.languages} unit="Page views" linkFor={linkFor} />
+          </section>
+        </div>
+      </section>
+
+      <section id="engagement" aria-labelledby="engagement-title">
+        <hgroup>
+          <h2 id="engagement-title">Engagement</h2>
+          <p class="muted">What visitors do on the page.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel">
+            <h3>Engaged time</h3>
+            <p class="hint">Visible, active time per page view</p>
+            <BarList items={data.engaged} unit="Page views" max={Math.max(...data.engaged.map((e) => e.value))} />
+          </section>
+
+          <section class="panel">
+            <h3>How far visitors read</h3>
+            <p class="hint">Share of page views that saw each section</p>
+            <BarList items={data.sections} unit="Page views" total={kpis.views} max={kpis.views} labels={sectionNames} />
+          </section>
+
+          <section class="panel">
+            <h3>Contact funnel</h3>
+            <p class="hint">Share of page views</p>
+            <BarList items={funnel} unit="Page views" total={kpis.views} max={kpis.views} />
+            {
+              data.contact.results.length > 0 && (
+                <>
+                  <h4>Form results</h4>
+                  <BarList items={data.contact.results} />
+                </>
+              )
+            }
+            <h4>Profile clicks</h4>
+            <BarList items={data.contact.social} empty="No profile clicks" />
+            <h4>CV downloads</h4>
+            <BarList items={data.cvDownloads} empty="No CV downloads" />
+          </section>
+
+          <section class="panel">
+            <h3>Jobs opened</h3>
+            <BarList items={data.jobs} />
+            <h4>In-page navigation</h4>
+            <BarList items={data.nav} empty="No navigation clicks" />
+            <h4>Language switches</h4>
+            <BarList items={data.languageSwitches} empty="No language switches" />
+            <p class="muted small">Printed or saved as PDF: {fmt.format(data.prints)}</p>
+          </section>
+        </div>
+      </section>
+
+      <section id="performance" aria-labelledby="performance-title">
+        <hgroup>
+          <h2 id="performance-title">Performance</h2>
+          <p class="muted">How fast the site feels (real-user Web Vitals).</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel wide">
+            <h3>Web Vitals</h3>
+            <p class="hint">75th percentile over the range, and share of page views rated good</p>
+            {
+              data.vitals.length === 0 ? (
+                <p class="muted">No data yet</p>
+              ) : (
+                <div class="vitals">
+                  {data.vitals.map((v) => {
+                    const rating = ratingOf(v.metric, v.p75);
+                    return (
+                      <div class="vital">
+                        <span class="kpi-label">{v.metric}</span>
+                        <span class="kpi-value">{vitalFormat(v.metric)(v.p75)}</span>
+                        <span class:list={['rating', rating.replace(' ', '-')]}>
+                          <span class="rating-dot" aria-hidden="true" />
+                          {rating}
+                        </span>
+                        <span class="kpi-note">
+                          {percent(v.good, 1)} good · {fmt.format(v.n)} page views
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            }
+          </section>
+
+          {
+            coreVitals.map((metric) => (
+              <section class="panel third">
+                <h3>{metric} p75 per day</h3>
+                <DailyChart
+                  points={data.vitalsDaily[metric]}
+                  kind="line"
+                  width={400}
+                  height={240}
+                  format={vitalFormat(metric)}
+                  refs={[
+                    { value: vitalThresholds[metric].good, label: 'good ≤' },
+                    { value: vitalThresholds[metric].poor, label: 'poor >' },
+                  ]}
+                  label={`${metric} 75th percentile per day`}
+                />
+              </section>
+            ))
+          }
+        </div>
+      </section>
+
+      <section id="reliability" aria-labelledby="reliability-title">
+        <hgroup>
+          <h2 id="reliability-title">Reliability</h2>
+          <p class="muted">JavaScript errors reported by visitors’ browsers.</p>
+        </hgroup>
+        <div class="grid">
+          <section class="panel wide">
+            <h3>JavaScript errors</h3>
+            {
+              data.errors.length === 0 ? (
+                <p class="muted">No errors in this range</p>
+              ) : (
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Message</th>
+                        <th>Where</th>
+                        <th class="num">Count</th>
+                        <th class="num">Page views</th>
+                        <th class="num">Last seen</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.errors.map((e) => (
+                        <tr>
+                          <td class="message">{e.message}</td>
+                          <td class="muted file">
+                            {e.file ? `${e.file}${e.line === null ? '' : `:${e.line}`}` : '–'}
+                          </td>
+                          <td class="num">{fmt.format(e.count)}</td>
+                          <td class="num">{fmt.format(e.views)}</td>
+                          <td class="num">{ago(e.lastSeen)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }
+          </section>
+        </div>
       </section>
     </main>
 
@@ -455,29 +564,24 @@ const funnel = [
       who visits in two months counts twice, and "returning" means seen on more than one day within
       a month. Page views are counted when the page sent at least one report.
     </footer>
+
+    <BackToTop />
   </body>
 </html>
 
 <style>
-  :root {
-    color-scheme: dark light;
-  }
+  /*
+   * Top-level rules are elements and general-purpose utilities only. Everything else is nested
+   * under the element that holds it, so a class name never leaks outside its own block.
+   */
   * {
     box-sizing: border-box;
   }
-  body {
-    margin: 0 auto;
-    max-width: 80rem;
-    padding: var(--space-8) var(--gutter) var(--space-16);
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    line-height: 1.45;
-    color: var(--fg);
-    background: var(--bg);
-  }
+  /* Page title, section title, panel title, and the sub-heading inside a panel. */
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     margin: 0;
     letter-spacing: var(--tracking-tight);
   }
@@ -485,13 +589,24 @@ const funnel = [
     font-size: var(--fs-heading-lg);
   }
   h2 {
-    font-size: var(--fs-lg);
+    font-size: var(--fs-heading);
   }
   h3 {
+    font-size: var(--fs-lg);
+  }
+  h4 {
     margin-top: var(--space-3);
     font-size: var(--fs-sm);
     color: var(--fg-muted);
     font-weight: 600;
+  }
+
+  :root {
+    scroll-behavior: smooth;
+
+    @media (prefers-reduced-motion: reduce) {
+      scroll-behavior: auto;
+    }
   }
   p {
     margin: 0;
@@ -500,181 +615,7 @@ const funnel = [
     font-family: var(--font-mono);
     font-size: 0.9em;
   }
-  .muted {
-    color: var(--fg-muted);
-  }
-  .small {
-    font-size: var(--fs-xs);
-  }
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin-bottom: var(--space-6);
-  }
-  nav {
-    display: flex;
-    gap: var(--space-1);
-    padding: var(--space-1);
-    background: var(--chip);
-    border-radius: var(--radius-full);
-  }
-  nav a {
-    padding: var(--space-1) var(--space-4);
-    border-radius: var(--radius-full);
-    color: var(--fg);
-    text-decoration: none;
-    font-size: var(--fs-sm);
-  }
-  nav a:hover {
-    background: var(--tile);
-  }
-  nav a[aria-current="page"] {
-    background: var(--accent);
-    color: light-dark(var(--neutral), var(--on-lime));
-    font-weight: 600;
-  }
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-6);
-    font-size: var(--fs-sm);
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-full);
-    background: var(--chip);
-    border: 1px solid var(--border-strong);
-    color: var(--fg);
-    text-decoration: none;
-  }
-  .chip:hover {
-    border-color: var(--fg-muted);
-  }
-  .clear {
-    color: var(--fg-muted);
-  }
-  td a {
-    color: inherit;
-    text-decoration-color: var(--border-strong);
-    text-underline-offset: 0.2em;
-  }
-  td a:hover {
-    text-decoration-color: currentColor;
-  }
-  .notice {
-    margin-bottom: var(--space-6);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong);
-    font-size: var(--fs-sm);
-  }
-  .notice.warn {
-    border-color: var(--danger);
-  }
-  main {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: var(--bento-gap);
-  }
-  .panel {
-    grid-column: span 3;
-    padding: var(--tile-pad);
-    background: var(--tile);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-tile);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-  .panel > h3 {
-    margin-bottom: 0;
-  }
-  .panel.wide,
-  .kpis {
-    grid-column: 1 / -1;
-  }
-  .panel.third {
-    grid-column: span 2;
-  }
-  @media (width < 64rem) {
-    .panel,
-    .panel.third {
-      grid-column: 1 / -1;
-    }
-  }
-  .hint {
-    margin-top: calc(-1 * var(--space-2));
-    color: var(--fg-muted);
-    font-size: var(--fs-sm);
-  }
-  .kpis,
-  .vitals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
-    gap: var(--bento-gap);
-  }
-  .kpi,
-  .vital {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--tile-pad);
-    background: var(--tile);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-tile);
-  }
-  .vital {
-    padding: var(--space-4);
-    background: var(--chip);
-    border: 0;
-    border-radius: var(--radius);
-  }
-  .kpi-label {
-    font-size: var(--fs-sm);
-    color: var(--fg-muted);
-  }
-  .kpi-value {
-    font-size: var(--fs-heading);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: var(--tracking-tight);
-  }
-  .kpi-note {
-    font-size: var(--fs-xs);
-    color: var(--fg-muted);
-  }
-  .rating {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--fs-sm);
-  }
-  .rating-dot {
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    background: var(--fg-muted);
-  }
-  .rating.good .rating-dot {
-    background: var(--success);
-  }
-  .rating.poor .rating-dot {
-    background: var(--danger);
-  }
-  .rating.needs-improvement .rating-dot {
-    background: light-dark(#b45309, #fcd34d);
-  }
-  .table-wrap {
-    overflow-x: auto;
-  }
+
   table {
     width: 100%;
     border-collapse: collapse;
@@ -691,23 +632,345 @@ const funnel = [
     color: var(--fg-muted);
     font-weight: 500;
   }
+  td {
+    a {
+      color: inherit;
+      text-decoration-color: var(--border-strong);
+      text-underline-offset: 0.2em;
+
+      &:hover {
+        text-decoration-color: currentColor;
+      }
+    }
+
+    &.message {
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      word-break: break-word;
+    }
+    &.file {
+      font-family: var(--font-mono);
+      font-size: var(--fs-xs);
+      word-break: break-all;
+    }
+  }
+
+  /* General-purpose utilities */
+  .muted {
+    color: var(--fg-muted);
+  }
+  .small {
+    font-size: var(--fs-xs);
+  }
   .num {
     text-align: end;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .message {
-    font-family: var(--font-mono);
-    font-size: var(--fs-xs);
-    word-break: break-word;
-  }
-  .file {
-    font-family: var(--font-mono);
-    font-size: var(--fs-xs);
-    word-break: break-all;
-  }
-  footer {
-    margin-top: var(--space-8);
-    max-width: 60rem;
+
+  body {
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: var(--space-8) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    color: var(--fg);
+    background: var(--bg);
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+
+      .freshness a {
+        color: inherit;
+        text-decoration-color: var(--border-strong);
+        text-underline-offset: 0.2em;
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-3);
+
+        /* The main page's theme button (src/components/Header.astro): the sun shows in light mode
+           and the moon in dark mode, stacked in one round button. Here it is a link, see the doc
+           comment. */
+        .theme-toggle {
+          display: grid;
+          place-items: center;
+          flex: none;
+          width: 2.25rem;
+          aspect-ratio: 1;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-full);
+          background: var(--tile);
+          color: var(--fg);
+          transition:
+            background var(--dur),
+            color var(--dur),
+            border-color var(--dur);
+
+          &:hover {
+            background: var(--chip);
+          }
+          &:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+          }
+
+          svg {
+            grid-area: 1 / 1;
+            transition: color var(--dur);
+          }
+          .sun {
+            color: light-dark(var(--fg), transparent);
+          }
+          .moon {
+            color: light-dark(transparent, var(--fg));
+          }
+        }
+
+        nav {
+          display: flex;
+          gap: var(--space-1);
+          padding: var(--space-1);
+          background: var(--chip);
+          border-radius: var(--radius-full);
+
+          a {
+            padding: var(--space-1) var(--space-4);
+            border-radius: var(--radius-full);
+            color: var(--fg);
+            text-decoration: none;
+            font-size: var(--fs-sm);
+
+            &:hover {
+              background: var(--tile);
+            }
+            &[aria-current="page"] {
+              background: var(--accent);
+              color: light-dark(var(--neutral), var(--on-lime));
+              font-weight: 600;
+            }
+          }
+        }
+      }
+    }
+
+    .notice {
+      margin-bottom: var(--space-6);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-size: var(--fs-sm);
+
+      &.warn {
+        border-color: var(--danger);
+      }
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+      margin-bottom: var(--space-6);
+      font-size: var(--fs-sm);
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-1) var(--space-3);
+        border-radius: var(--radius-full);
+        background: var(--chip);
+        border: 1px solid var(--border-strong);
+        color: var(--fg);
+        text-decoration: none;
+
+        &:hover {
+          border-color: var(--fg-muted);
+        }
+      }
+      .clear {
+        color: var(--fg-muted);
+      }
+    }
+
+    /* Jump menu: sticky so it stays reachable on a long page. */
+    .jump {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      gap: var(--space-1);
+      margin: 0 calc(-1 * var(--gutter)) var(--space-6);
+      padding: var(--space-2) var(--gutter);
+      overflow-x: auto;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+
+      a {
+        padding: var(--space-1) var(--space-4);
+        border-radius: var(--radius-full);
+        color: var(--fg);
+        text-decoration: none;
+        font-size: var(--fs-sm);
+        white-space: nowrap;
+
+        &:hover {
+          background: var(--chip);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: -2px;
+        }
+      }
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-12);
+
+      /* The five sections: a heading block, then a grid of panels. */
+      > section {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        scroll-margin-top: 4rem;
+
+        hgroup {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: var(--space-1) var(--space-4);
+        }
+
+        /* BackToTop appears once Overview has scrolled out of view. */
+        &#overview {
+          view-timeline: --back-to-top-after block;
+        }
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: var(--bento-gap);
+      }
+
+      .panel {
+        grid-column: span 3;
+        padding: var(--tile-pad);
+        background: var(--tile);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-tile);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+
+        > h4 {
+          margin-bottom: 0;
+        }
+
+        &.wide {
+          grid-column: 1 / -1;
+        }
+        &.third {
+          grid-column: span 2;
+        }
+
+        @media (width < 64rem) {
+          &,
+          &.third {
+            grid-column: 1 / -1;
+          }
+        }
+
+        .hint {
+          margin-top: calc(-1 * var(--space-2));
+          color: var(--fg-muted);
+          font-size: var(--fs-sm);
+        }
+        .table-wrap {
+          overflow-x: auto;
+        }
+      }
+
+      .kpis {
+        grid-column: 1 / -1;
+      }
+      .kpis,
+      .vitals {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+        gap: var(--bento-gap);
+      }
+
+      .kpi,
+      .vital {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        padding: var(--tile-pad);
+        background: var(--tile);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-tile);
+      }
+      .vital {
+        padding: var(--space-4);
+        background: var(--chip);
+        border: 0;
+        border-radius: var(--radius);
+      }
+      .kpi-label {
+        font-size: var(--fs-sm);
+        color: var(--fg-muted);
+      }
+      .kpi-value {
+        font-size: var(--fs-heading);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: var(--tracking-tight);
+      }
+      .kpi-note {
+        font-size: var(--fs-xs);
+        color: var(--fg-muted);
+      }
+
+      .rating {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--fs-sm);
+
+        .rating-dot {
+          width: 0.6rem;
+          height: 0.6rem;
+          border-radius: 50%;
+          background: var(--fg-muted);
+        }
+        &.good .rating-dot {
+          background: var(--success);
+        }
+        &.poor .rating-dot {
+          background: var(--danger);
+        }
+        &.needs-improvement .rating-dot {
+          background: light-dark(#b45309, #fcd34d);
+        }
+      }
+    }
+
+    footer {
+      margin-top: var(--space-8);
+      max-width: 60rem;
+    }
   }
 </style>

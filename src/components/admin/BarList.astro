@@ -1,15 +1,17 @@
 ---
 /**
- * Horizontal bars, one row per item: label, an inline SVG bar, one number at the end. Hovering a
- * row shows its count and share. Bars scale to the largest value, or to `max` when given (e.g. the
- * first step of a funnel). With `linkFor`, a row's label links somewhere, e.g. to filter by it.
+ * One row per item: the label, then its share and its count in aligned columns, with a soft bar
+ * drawn behind the whole row. When every item has `visitors`, a Visitors column joins them. Bars
+ * scale to the largest value, or to `max` when given (e.g. the first step of a funnel). `unit` names
+ * the count column in a small heading above the rows. With `linkFor`, a row's label links
+ * somewhere, e.g. to filter by it.
  */
 import type { Count } from '../../lib/dashboard';
 
 interface Props {
   items: Count[];
-  /** What the end number shows. */
-  show?: 'value' | 'percent';
+  /** Heading for the count column, e.g. "Page views". No heading when omitted. */
+  unit?: string;
   /** Base for percentages and bar length. Default: the largest item for bars, the sum for %. */
   max?: number;
   total?: number;
@@ -20,94 +22,168 @@ interface Props {
   linkFor?: (item: Count) => string | undefined;
 }
 
-const { items, show = 'value', labels = {}, empty = 'No data yet', linkFor } = Astro.props;
+const { items, unit, labels = {}, empty = 'No data yet', linkFor } = Astro.props;
+const hasVisitors = items.length > 0 && items.every((i) => i.visitors !== undefined);
 const sum = items.reduce((s, i) => s + i.value, 0);
 const total = Astro.props.total ?? sum;
 const max = Astro.props.max ?? Math.max(0, ...items.map((i) => i.value));
 const fmt = new Intl.NumberFormat('en');
 const pct = (v: number) => (total > 0 ? `${Math.round((v / total) * 100)}%` : '–');
-/** Rounded at the data end only, square at the baseline. */
-const bar = (w: number) => {
-  const r = Math.min(4, w / 2);
-  return `M0 0H${w - r}a${r} ${r} 0 0 1 ${r} ${r}V${12 - r}a${r} ${r} 0 0 1 -${r} ${r}H0Z`;
-};
+/** Bar length as a share of the row; a non-zero value never rounds down to nothing. */
+const width = (v: number) => (max > 0 && v > 0 ? Math.max(1, (v / max) * 100) : 0);
 ---
 
 {
   items.length === 0 || sum === 0 ? (
     <p class="empty">{empty}</p>
   ) : (
-    <ul class="bars">
-      {items.map((item) => {
-        const w = max > 0 ? Math.max(item.value > 0 ? 2 : 0, (item.value / max) * 200) : 0;
-        const name = labels[item.label] ?? item.label;
-        const href = linkFor?.(item);
-        return (
-          <li title={`${name}: ${fmt.format(item.value)} (${pct(item.value)})`}>
-            {href ? (
-              <a class="label" href={href}>
-                {name}
-              </a>
-            ) : (
-              <span class="label">{name}</span>
-            )}
-            <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
-              <rect width="200" height="12" rx="4" class="track" />
-              {w > 0 && <path d={bar(w)} class="fill" />}
-            </svg>
-            <span class="value">{show === 'percent' ? pct(item.value) : fmt.format(item.value)}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <div class:list={{ 'has-visitors': hasVisitors }}>
+      {unit && (
+        <p class="unit">
+          <span />
+          <span />
+          {hasVisitors && <span>Visitors</span>}
+          <span>{unit}</span>
+        </p>
+      )}
+      <ul>
+        {items.map((item) => {
+          const name = labels[item.label] ?? item.label;
+          const href = linkFor?.(item);
+          const count = fmt.format(item.value);
+          const share = pct(item.value);
+          const visitors = item.visitors === undefined ? '' : fmt.format(item.visitors);
+          return (
+            <li
+              style={`--w: ${width(item.value)}%`}
+              title={`${name}: ${count} page views (${share})${hasVisitors ? `, ${visitors} visitors` : ''}`}
+            >
+              {href ? (
+                <a class="label" href={href}>
+                  {name}
+                </a>
+              ) : (
+                <span class="label">{name}</span>
+              )}
+              <span class="share">{share}</span>
+              {hasVisitors && <span class="num">{visitors}</span>}
+              <span class="num">{count}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   )
 }
 
 <style>
-  .bars {
+  /* The columns are shared by the heading and every row. They are tighter on a phone. */
+  div {
+    --cols: minmax(0, 1fr) 2.5rem 3.5rem;
+
+    &.has-visitors {
+      --cols: minmax(0, 1fr) 2.5rem 3.25rem 3.25rem;
+    }
+
+    @media (width >= 40rem) {
+      --cols: minmax(0, 1fr) 3rem 5.5rem;
+
+      &.has-visitors {
+        --cols: minmax(0, 1fr) 3rem 5.5rem 5.5rem;
+      }
+    }
+  }
+
+  /* Column headings: right-aligned over their columns, with a hairline under them. */
+  p.unit {
+    display: grid;
+    grid-template-columns: var(--cols);
+    align-items: end;
+    margin: 0 0 var(--space-1);
+    padding: 0 var(--space-3) var(--space-1);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+
+    span {
+      text-align: end;
+    }
+  }
+
+  ul {
     margin: 0;
     padding: 0;
     list-style: none;
     display: grid;
-    gap: var(--space-2);
+    gap: 4px;
+
+    li {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: var(--cols);
+      align-items: center;
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-sm);
+      font-size: var(--fs-sm);
+
+      /* The bar: our accent, softened, behind the text. */
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 0;
+        z-index: -1;
+        width: var(--w);
+        border-radius: inherit;
+        background: color-mix(in oklab, var(--accent) 18%, transparent);
+        transition: background var(--dur);
+      }
+
+      &:hover::before {
+        background: color-mix(in oklab, var(--accent) 30%, transparent);
+      }
+
+      .label {
+        padding-inline-end: var(--space-3);
+        overflow-wrap: anywhere;
+      }
+      a.label {
+        justify-self: start;
+        color: inherit;
+        text-decoration: underline;
+        text-decoration-color: var(--border-strong);
+        text-underline-offset: 0.2em;
+
+        &:hover {
+          text-decoration-color: currentColor;
+        }
+      }
+
+      .share {
+        text-align: end;
+        padding-inline-end: var(--space-2);
+        font-size: var(--fs-xs);
+        color: var(--fg-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .num {
+        text-align: end;
+        font-weight: 600;
+        color: var(--fg);
+        font-variant-numeric: tabular-nums;
+      }
+      /* A divider between the share and the first figure. */
+      .share + .num {
+        padding-inline-start: var(--space-3);
+        border-inline-start: 1px solid var(--border-strong);
+      }
+    }
   }
-  li {
-    display: grid;
-    grid-template-columns: minmax(6rem, 38%) 1fr 3.5rem;
-    align-items: center;
-    gap: var(--space-3);
-    font-size: var(--fs-sm);
-  }
-  a.label {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: var(--border-strong);
-    text-underline-offset: 0.2em;
-  }
-  a.label:hover {
-    text-decoration-color: currentColor;
-  }
-  .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  svg {
-    width: 100%;
-    height: 12px;
-  }
-  .track {
-    fill: var(--chip);
-  }
-  .fill {
-    fill: var(--accent);
-  }
-  .value {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-    color: var(--fg);
-  }
-  .empty {
+
+  p.empty {
     color: var(--fg-muted);
     font-size: var(--fs-sm);
   }
