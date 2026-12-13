@@ -95,6 +95,7 @@ export interface DashboardData {
   nav: Count[];
   languageSwitches: Count[];
   prints: number;
+  cvDownloads: Count[];
   sources: SourceRow[];
   countries: Count[];
   cities: Count[];
@@ -256,16 +257,17 @@ const queries: string[] = [
   // 5 Jobs opened
   "SELECT json_extract(props, '$.job') AS j, count(*) FROM events" +
     " WHERE name = 'job_expand' AND ts >= $S $F(visit) GROUP BY j ORDER BY 2 DESC, j LIMIT 20",
-  // 6 Contact, navigation, language and print events, with their main property
+  // 6 Contact, navigation, language, print and CV download events, with their main property
   'SELECT name, CASE name' +
     "  WHEN 'contact_form_submit' THEN json_extract(props, '$.result')" +
     "  WHEN 'contact_social_click' THEN json_extract(props, '$.network')" +
     "  WHEN 'nav_click' THEN json_extract(props, '$.source')" +
+    "  WHEN 'cv_download' THEN json_extract(props, '$.source')" +
     "  WHEN 'language_switch' THEN json_extract(props, '$.from') || ' → ' || json_extract(props, '$.to')" +
     "  ELSE '' END AS detail, count(*), count(DISTINCT visit)" +
     ' FROM events WHERE ts >= $S $F(visit) AND name IN (' +
     "  'contact_form_start', 'contact_form_submit', 'contact_social_click', 'nav_click'," +
-    "  'language_switch', 'page_print')" +
+    "  'language_switch', 'page_print', 'cv_download')" +
     ' GROUP BY name, detail',
   // 7 Sources: ref first, then utm_source (with campaign), then the referring site
   "SELECT CASE WHEN v.ref IS NOT NULL THEN 'ref' WHEN v.utm_source IS NOT NULL THEN 'utm'" +
@@ -439,6 +441,9 @@ export function toDashboard(range: RangeDays, days: string[], results: Row[][]):
       .map((e) => ({ label: e.detail, value: e.count }))
       .sort(byValue),
     prints: of('page_print').reduce((sum, e) => sum + e.count, 0),
+    cvDownloads: of('cv_download')
+      .map((e) => ({ label: e.detail, value: e.count }))
+      .sort(byValue),
     sources: r(7).map((row) => ({
       kind: str(row[0]) as SourceRow['kind'],
       source: str(row[1]),

@@ -2,14 +2,16 @@
 import Section from './Section.astro';
 import { i18n } from '../i18n/ui';
 import { errorCodes } from '../lib/contactErrors';
-import type { Profile } from '../lib/resume';
+import type { CvLink, Profile } from '../lib/resume';
 
 interface Props {
   email?: string;
   /** basics.profiles from the resume. Only LinkedIn and GitHub are shown, in that order (D16). */
   profiles?: Profile[];
+  /** PDF download, listed after the profiles. */
+  cv?: CvLink;
 }
-const { email, profiles = [] } = Astro.props;
+const { email, profiles = [], cv } = Astro.props;
 const { lang, t } = i18n(Astro.currentLocale);
 
 const networkOrder = ['linkedin', 'github'];
@@ -35,7 +37,7 @@ const logoOf = (p: Profile) => logoPaths[networkOf(p)];
           {t('contact.lede')}
           {email && <> {t('contact.preferEmail')} <a href={`mailto:${email}`}>{email}</a>.</>}
         </p>
-        {links.length > 0 && (
+        {(links.length > 0 || cv) && (
           <ul class="links">
             {links.map((p) => (
               <li>
@@ -53,6 +55,19 @@ const logoOf = (p: Profile) => logoPaths[networkOf(p)];
                 </a>
               </li>
             ))}
+            {cv && (
+              <li>
+                <a class="link is-secondary" href={cv.href} download={cv.filename} type="application/pdf" data-track="cv" data-track-source="contact">
+                  <span class="link-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" focusable="false"
+                      fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+                    </svg>
+                  </span>
+                  {t('cv.link')}
+                </a>
+              </li>
+            )}
           </ul>
         )}
       </div>

@@ -7,13 +7,14 @@ import Skills from './Skills.astro';
 import Contact from './Contact.astro';
 import Footer from './Footer.astro';
 import BackToTop from './BackToTop.astro';
-import { getResume, hasItems } from '../lib/resume';
+import { getCvLink, getResume, hasItems } from '../lib/resume';
 import { i18n } from '../i18n/ui';
 
 const { lang, t } = i18n(Astro.currentLocale);
 const resume = getResume(lang);
 
 const { basics = {}, work, skills } = resume;
+const cv = getCvLink(resume, lang);
 
 const nav = [
   hasItems(work) && { href: '#experience', label: t('nav.experience') },
@@ -50,12 +51,12 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate'
   image={basics.image}
   jsonLd={jsonLd}
 >
-  <Header slot="header" name={basics.name} links={nav} />
+  <Header slot="header" name={basics.name} links={nav} cv={cv} />
 
   <Hero basics={basics} resume={resume} />
   {hasItems(work) && <Work items={work} />}
   {hasItems(skills) && <Skills items={skills} />}
-  <Contact email={basics.email} profiles={basics.profiles} />
+  <Contact email={basics.email} profiles={basics.profiles} cv={cv} />
 
   <Footer slot="footer" name={basics.name} />
   <BackToTop slot="footer" />

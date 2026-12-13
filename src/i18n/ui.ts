@@ -64,6 +64,10 @@ const en = {
   'tile.education': 'Education',
   'tile.languages': 'Languages',
   'contact.cta': "Let's talk →",
+  'cv.short': 'CV',
+  'cv.download': 'Download CV (PDF)',
+  'cv.menu': 'Download CV',
+  'cv.link': 'CV (PDF)',
   'experience.caption': '{n} companies · {start} → today',
 
   'error.label': 'Error',
@@ -139,6 +143,10 @@ const es: Record<UIKey, string> = {
   'tile.education': 'Formación',
   'tile.languages': 'Idiomas',
   'contact.cta': 'Hablemos →',
+  'cv.short': 'CV',
+  'cv.download': 'Descargar CV (PDF)',
+  'cv.menu': 'Descargar CV',
+  'cv.link': 'CV (PDF)',
   'experience.caption': '{n} empresas · {start} → hoy',
 
   'error.label': 'Error',

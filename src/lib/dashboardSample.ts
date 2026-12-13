@@ -113,6 +113,11 @@ export function sampleDashboard(range: RangeDays, now = Date.now()): DashboardDa
       { label: 'es → en', value: 4 },
     ],
     prints: 3,
+    cvDownloads: [
+      { label: 'header', value: 6 },
+      { label: 'contact', value: 3 },
+      { label: 'menu', value: 2 },
+    ],
     sources: [
       {
         kind: 'referrer',

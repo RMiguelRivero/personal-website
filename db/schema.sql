@@ -9,7 +9,7 @@
 -- geolocation of the IP address (approximate: VPNs and proxies show their exit point).
 
 -- Engagement events: engaged_time, section_view, job_expand, contact_social_click,
--- contact_form_start, contact_form_submit, nav_click, language_switch, page_print.
+-- contact_form_start, contact_form_submit, nav_click, language_switch, page_print, cv_download.
 CREATE TABLE IF NOT EXISTS events (
   id     INTEGER PRIMARY KEY,
   ts     INTEGER NOT NULL,

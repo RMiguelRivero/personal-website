@@ -13,6 +13,10 @@ export type SectionId = (typeof sectionIds)[number];
 export const navSources = ['header', 'menu', 'brand', 'back_to_top'] as const;
 export type NavSource = (typeof navSources)[number];
 
+/** Where a CV (PDF) download link sits. */
+export const cvSources = ['header', 'menu', 'contact'] as const;
+export type CvSource = (typeof cvSources)[number];
+
 /** Profiles linked from the contact section. */
 export const socialNetworks = ['linkedin', 'github'] as const;
 

@@ -8,6 +8,7 @@ import {
   engagedBuckets,
   formResults,
   navSources,
+  cvSources,
   sectionIds,
   socialNetworks,
 } from '../../lib/analytics';
@@ -157,6 +158,7 @@ const Event = z.discriminatedUnion('name', [
   }),
   z.object({ name: z.literal('language_switch'), at: offset, from: langCode, to: langCode }),
   z.object({ name: z.literal('page_print'), at: offset }),
+  z.object({ name: z.literal('cv_download'), at: offset, source: z.enum(cvSources) }),
 ]);
 
 const campaignValue = z.string().regex(CAMPAIGN_VALUE).optional();
