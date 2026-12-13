@@ -4,8 +4,12 @@
  *
  * - Access: HTTP Basic Auth against ADMIN_PASSWORD (any username). Without it set, the page is
  *   locked everywhere except `pnpm dev`. Never cached (excluded from ISR in astro.config.mjs).
- * - Data: read with the read-only TURSO_READ_TOKEN, in one round trip (src/lib/dashboard.ts).
- *   In `pnpm dev` without a database it shows made-up sample data; `?sample=0` shows the empty state.
+ * - Data: the read-only TURSO_READ_TOKEN reads plain rows for the last 90 days, cached on the server
+ *   for 5 minutes (src/lib/dashboardCache.ts). The numbers are computed from those rows in
+ *   src/lib/dashboardRows.ts, so filter clicks never reach the database. `?refresh=1` skips the
+ *   cache and redirects back without the parameter.
+ *   In `pnpm dev` without a database, the sample runs the same row queries on an in-memory SQLite
+ *   database (src/lib/sampleDb.ts), so filters change the numbers. `?sample=0` shows the empty state.
  * - Filters: `?country=ES&device=mobile…` (see filterKeys) narrow every panel. Clicking a row in
  *   Countries, Cities, Browsers, OS, Devices, Language or Sources adds its filter.
  * - No client JavaScript: charts are inline SVG, hover details are SVG titles.
@@ -14,6 +18,7 @@ import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/
 import BarList from '../../components/admin/BarList.astro';
 import DailyChart from '../../components/admin/DailyChart.astro';
 import { AUTH_CHALLENGE, isAuthorized } from '../../lib/adminAuth';
+import { getDashboardRows } from '../../lib/dashboardCache';
 import {
   coreVitals,
   type DashboardData,
@@ -22,14 +27,13 @@ import {
   type Filters,
   filterKeys,
   filterNames,
-  loadDashboard,
   parseFilters,
   parseRange,
   ranges,
   type VitalName,
   vitalThresholds,
 } from '../../lib/dashboard';
-import { sampleDashboard } from '../../lib/dashboardSample';
+import { dashboardFromRows } from '../../lib/dashboardRows';
 import '../../styles/tokens.css';
 
 export const prerender = false;
@@ -55,30 +59,46 @@ if (!allowed) {
 }
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 
+const now = Date.now();
 const range = parseRange(Astro.url.searchParams.get('range'));
 const filters = parseFilters(Astro.url.searchParams);
 const filtered = Object.keys(filters).length > 0;
 const wantSample = Astro.url.searchParams.get('sample') !== '0';
+const refresh = Astro.url.searchParams.has('refresh');
 
 let data: DashboardData;
+let fetchedAt: number | undefined;
 let notice: { tone: 'info' | 'warn'; text: string } | undefined;
 if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
   try {
-    data = await loadDashboard(
+    const { rows } = await getDashboardRows(
       { url: TURSO_DATABASE_URL, authToken: TURSO_READ_TOKEN },
-      range,
-      filters,
+      now,
+      { refresh },
     );
+    if (refresh) {
+      // Fresh rows are cached now: show this page again without the parameter, so it never
+      // sticks to the page's links.
+      const location = new URL(Astro.url);
+      location.searchParams.delete('refresh');
+      return new Response(null, {
+        status: 303,
+        headers: { ...privateHeaders, Location: `${location.pathname}${location.search}` },
+      });
+    }
+    data = dashboardFromRows(rows, range, filters, now);
+    fetchedAt = rows.fetchedAt;
   } catch (error) {
     console.error('admin/analytics', error instanceof Error ? error.message : error);
     data = emptyDashboard(range);
     notice = { tone: 'warn', text: 'Could not read the database. See the runtime logs.' };
   }
 } else if (import.meta.env.DEV && wantSample) {
-  data = sampleDashboard(range);
+  const { sampleRows } = await import('../../lib/sampleDb');
+  data = dashboardFromRows(sampleRows(now), range, filters, now);
   notice = {
     tone: 'info',
-    text: 'Sample data: no database is configured, and filters change only the links, not the numbers. Add TURSO_DATABASE_URL and TURSO_READ_TOKEN to .env.local to see real numbers, or open ?sample=0 for the empty state.',
+    text: 'Sample data: no database is configured. Add TURSO_DATABASE_URL and TURSO_READ_TOKEN to .env.local to see real numbers, or open ?sample=0 for the empty state.',
   };
 } else {
   data = emptyDashboard(range);
@@ -124,6 +144,11 @@ const hrefWith = (changes: Record<string, string | undefined>) => {
   return `${url.pathname}${url.search}`;
 };
 const rangeHref = (r: number) => hrefWith({ range: String(r) });
+const refreshHref = hrefWith({ refresh: '1' });
+const fetchedAge = (ms: number) => {
+  const minutes = Math.floor((now - ms) / 60_000);
+  return minutes < 1 ? 'just now' : `${minutes} min ago`;
+};
 /**
  * Adds a row's filter, unless every part of it is already applied. A new country drops the city
  * filter, which belongs to the old one.
@@ -181,6 +206,13 @@ const funnel = [
         <p class="muted">
           Last {range} days (UTC), {data.days[0]} to {data.days[data.days.length - 1]}
         </p>
+        {
+          fetchedAt !== undefined && (
+            <p class="muted small freshness">
+              Data from {fetchedAge(fetchedAt)} · <a href={refreshHref}>Refresh</a>
+            </p>
+          )
+        }
         <p class="muted small">
           Click a country, city, browser, OS, device, language or source to filter the whole page.
         </p>
@@ -568,6 +600,11 @@ const funnel = [
   }
   td a:hover {
     text-decoration-color: currentColor;
+  }
+  .freshness a {
+    color: inherit;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 0.2em;
   }
   .notice {
     margin-bottom: var(--space-6);

@@ -19,6 +19,7 @@
   "dependencies": {
     "@astrojs/vercel": "^11.0.22",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/functions": "^3.11.3",
     "@vercel/speed-insights": "^2.1.0",
     "astro": "^7.4.13",
     "web-vitals": "6.2.3",
