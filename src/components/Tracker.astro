@@ -10,13 +10,16 @@ const enabled = VERCEL_ENV === 'production';
 <script>
   /**
    * Analytics + RUM in one script: engagement events, Core Web Vitals and JS errors, sent to
-   * /api/collect (src/pages/api/collect.ts), which stores them in Turso. No cookies and no storage:
-   * the visit ID lives in memory for this page load only.
+   * /api/collect (src/pages/api/collect.ts), which stores them in Turso. No cookies and no storage
+   * (the visit ID lives in memory for this page load only), except one flag the owner can set in
+   * their own browser to stay out of the numbers: see `OPT_OUT_KEY`.
    *
    * Everything is queued and sent in one beacon when the page is hidden (tab switch, navigation,
    * close), including the running engaged time. Errors and the contact-form result go out at
    * once, together with the queue.
    * `?analytics=debug` prints every report to the console on any environment and sends nothing.
+   * `?analytics=off` makes this browser send nothing from now on, `?analytics=on` undoes it. The
+   * parameter is removed from the address bar, and the visit that sets the flag is not recorded.
    */
   import {
     onCLS,
@@ -30,6 +33,7 @@ const enabled = VERCEL_ENV === 'production';
     BROWSER_LANG,
     CAMPAIGN_VALUE,
     FORM_RESULT_EVENT,
+    OPT_OUT_KEY,
     REFERRER_HOST,
     bucketOf,
     campaignKeys,
@@ -197,12 +201,37 @@ const enabled = VERCEL_ENV === 'production';
       b.toString(16).padStart(2, '0'),
     ).join('');
 
+  /**
+   * The owner's opt-out. `?analytics=off` sets the flag and `?analytics=on` clears it (on any
+   * environment, so it can be tried locally); either one is then removed from the address bar.
+   * Storage can be blocked, in which case the browser simply stays tracked.
+   */
+  const optedOut = () => {
+    const params = new URLSearchParams(location.search);
+    const request = params.get('analytics');
+    try {
+      if (request === 'off') localStorage.setItem(OPT_OUT_KEY, '1');
+      else if (request === 'on') localStorage.removeItem(OPT_OUT_KEY);
+      if (request === 'off' || request === 'on') {
+        params.delete('analytics');
+        const query = params.size ? `?${params}` : '';
+        history.replaceState(history.state, '', `${location.pathname}${query}${location.hash}`);
+        console.info(`[analytics] this browser is now ${request === 'off' ? 'excluded' : 'included'}`);
+      }
+      return localStorage.getItem(OPT_OUT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  };
+
   const init = () => {
     const debug = new URLSearchParams(location.search).get('analytics') === 'debug';
     const enabled =
       document.querySelector<HTMLMetaElement>('meta[name="analytics"]')?.content === 'on';
-    // Neither production nor a debug request: attach no listeners at all.
-    if (!debug && !enabled) return;
+    const excluded = optedOut();
+    // Neither production nor a debug request: attach no listeners at all. Same for an excluded
+    // browser, unless it asks for debug output (which is printed, and never sent: see `post`).
+    if (excluded ? !debug : !debug && !enabled) return;
 
     const lang = document.documentElement.lang.split('-')[0] ?? 'en';
     // The same for every report on this page, so compute it once.
@@ -227,7 +256,7 @@ const enabled = VERCEL_ENV === 'production';
 
     const post = (payload: unknown) => {
       if (debug) console.info('[analytics] send', payload);
-      if (!enabled) return;
+      if (!enabled || excluded) return;
       const body = JSON.stringify(payload);
       // sendBeacon survives page unload. It returns false only when it cannot queue the request.
       if (navigator.sendBeacon?.('/api/collect', body)) return;
