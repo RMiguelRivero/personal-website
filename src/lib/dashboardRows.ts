@@ -13,6 +13,7 @@ import {
   DAY,
   type DashboardData,
   type Filters,
+  type RecentVisit,
   filterKeys,
   isoDay,
   type RangeDays,
@@ -536,6 +537,48 @@ export function resultsFor(rows: DashboardRows, since: number, filters: Filters)
   ];
 }
 
+/* ---------- Single page views ---------- */
+
+/** How many page views the "Recent visits" list shows. */
+const RECENT_LIMIT = 20;
+
+const placeOf = (v: ViewRow) =>
+  v.country === null ? '–' : v.city === null ? v.country : `${v.city}, ${v.country}`;
+
+/** Events, vitals and errors grouped by the page view they belong to. */
+const byVisit = <T extends { visit: string }>(items: T[]) => {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const group = groups.get(item.visit);
+    if (group) group.push(item);
+    else groups.set(item.visit, [item]);
+  }
+  return groups;
+};
+
+/** The newest page views in the range that match the filters. */
+export function recentVisits(rows: DashboardRows, since: number, filters: Filters): RecentVisit[] {
+  const matching = matchingVisits(rows, since, filters);
+  const events = byVisit(rows.events);
+  return rows.visits
+    .filter((v) => v.ts >= since && (matching === null || matching.has(v.visit)))
+    .sort((a, b) => b.ts - a.ts || binary(a.visit, b.visit))
+    .slice(0, RECENT_LIMIT)
+    .map((v) => {
+      const own = events.get(v.visit) ?? [];
+      return {
+        visit: v.visit,
+        ts: v.ts,
+        place: placeOf(v),
+        tech: `${v.browser ?? 'Other'} · ${v.os ?? 'Other'}`,
+        device: own[0]?.device ?? null,
+        source: sourceOf(v),
+        events: own.filter((e) => e.name !== 'engaged_time').length,
+        engaged: own.find((e) => e.name === 'engaged_time')?.seconds ?? null,
+      };
+    });
+}
+
 /** The dashboard for `range` (7, 30 or 90 days ending today), computed from the rows. */
 export function dashboardFromRows(
   rows: DashboardRows,
@@ -544,5 +587,8 @@ export function dashboardFromRows(
   now = Date.now(),
 ): DashboardData {
   const { since, days } = rangeOf(range, now);
-  return toDashboard(range, days, resultsFor(rows, since, filters));
+  return {
+    ...toDashboard(range, days, resultsFor(rows, since, filters)),
+    recent: recentVisits(rows, since, filters),
+  };
 }

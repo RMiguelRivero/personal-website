@@ -130,7 +130,7 @@ FROM vitals WHERE metric = 'LCP' GROUP BY day ORDER BY day DESC;
 
 ### Dashboard
 
-[`/admin/analytics`](src/pages/admin/analytics.astro) shows the same data without a shell: key figures (page views, visitors, returning visitors, median engaged time, share reaching the contact section), page views per day, engaged-time buckets, how far visitors read, the contact funnel with form results and profile clicks, jobs opened, in-page navigation and language switches, sources, countries and cities, browsers, operating systems, devices, page vs browser language, Web Vitals (p75 and share rated good, and LCP, INP and CLS per day against their thresholds) and the top JavaScript errors. Pick 7, 30 or 90 days at the top (`?range=`). Days are UTC days.
+[`/admin/analytics`](src/pages/admin/analytics.astro) shows the same data without a shell: key figures (page views, visitors, returning visitors, median engaged time, share reaching the contact section), page views per day, engaged-time buckets, how far visitors read, the contact funnel with form results and profile clicks, jobs opened, in-page navigation and language switches, sources, countries and cities, browsers, operating systems, devices, page vs browser language, Web Vitals (p75 and share rated good, and LCP, INP and CLS per day against their thresholds) and the top JavaScript errors. A Recent visits panel lists the newest page views; each links to [`/admin/analytics/visit/<id>`](src/pages/admin/analytics/visit/%5Bid%5D.astro), which shows that one page view in full: where it came from and everything it reported as a timeline (events and errors with the time since the first event, then its Web Vitals, which have no time of their own). That page reads the four tables for the visit straight from Turso, so a visit that just happened is there at once, while the dashboard's lists follow the 5-minute cache (use Refresh). Pick 7, 30 or 90 days at the top (`?range=`). Days are UTC days.
 
 **Filters:** click a country, city, browser, OS, device, language or source to narrow the whole page to those page views. Filters add up, show as chips at the top (× removes one, "Clear all" removes all) and live in the address, so a filtered view can be bookmarked: `country`, `city`, `browser`, `os`, `device` (mobile, tablet, desktop), `lang` (page language: en, es), `blang` (browser language, e.g. `es`) and `source` (as the Sources table shows it, e.g. `linkedin.com`, `acme` for `?ref=acme`, `newsletter / winter` for utm, `(direct)`). `?` stands for unknown, e.g. `country=?`. The site has only two pages, `/` and `/es/`, so the page-language filter is also the page filter. With few matching page views (under 20), the page says so: percentages then swing a lot, and with a city and a source combined, a result can come down to one person.
 
@@ -196,6 +196,7 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     │   ├── dashboard.ts      # /admin/analytics queries (aggregated in SQL) and their data
     │   ├── dashboardSample.ts # made-up dashboard data for `pnpm dev` without a database
     │   ├── adminAuth.ts      # HTTP Basic Auth check for the admin pages
+    │   ├── visitDetail.ts    # one page view's rows, merged into a timeline
     │   ├── userAgent.ts      # browser and OS families for analytics
     │   └── resend.ts         # minimal Resend API client (fetch, no SDK)
     ├── styles/
@@ -204,11 +205,12 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
     ├── components/           # ResumePage (body shared by / and /es/), Header, Hero (bento tiles),
     │                         # Section, Work, Skills, Contact, Footer, BackToTop, Tracker
-    │   └── admin/            # BarList, DailyChart: server-rendered SVG charts for the dashboard
+    │   └── admin/            # BarList, DailyChart, ThemeToggle for the admin pages
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/
         ├── admin/analytics.astro  # password-protected analytics dashboard (never cached)
+        ├── admin/analytics/visit/[id].astro  # one page view in full
         └── api/
             ├── contact.ts    # Resend endpoint (Vercel Function)
             └── collect.ts    # analytics events, Web Vitals + errors → Turso (production only)

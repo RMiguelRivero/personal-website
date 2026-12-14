@@ -1,0 +1,316 @@
+---
+/**
+ * One page view in full: where it came from, everything it did as one timeline (events and
+ * errors), and its Web Vitals. Opened from the Recent visits panel of /admin/analytics.
+ *
+ * - Access, headers and theme work as on the dashboard (`?theme=dark`, never stored).
+ * - Data: the four tables for this `visit` ID, read straight from Turso (src/lib/visitDetail.ts),
+ *   not from the dashboard's cache, so a visit that just happened shows at once. In `pnpm dev`
+ *   without a database it reads the same sample as the dashboard.
+ */
+import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import ThemeToggle from '../../../../components/admin/ThemeToggle.astro';
+import { denyUnlessAdmin, privateHeaders } from '../../../../lib/adminAuth';
+import { fetchVisit, VISIT_ID, type VisitDetail } from '../../../../lib/visitDetail';
+import '../../../../styles/tokens.css';
+
+export const prerender = false;
+
+const denied = await denyUnlessAdmin(Astro.request, ADMIN_PASSWORD, import.meta.env.DEV);
+if (denied) return denied;
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+
+const id = Astro.params.id ?? '';
+const dark = Astro.url.searchParams.get('theme') === 'dark';
+const themed = (path: string) => (dark ? `${path}?theme=dark` : path);
+const backHref = themed('/admin/analytics');
+const themeHref = dark ? Astro.url.pathname : `${Astro.url.pathname}?theme=dark`;
+
+let visit: VisitDetail | null = null;
+let notice: string | undefined;
+/** True when the database could not be asked, so "no such visit" would be a guess. */
+let unavailable = false;
+if (!VISIT_ID.test(id)) {
+  // Not a visit ID: nothing to look up.
+} else if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
+  try {
+    visit = await fetchVisit({ url: TURSO_DATABASE_URL, authToken: TURSO_READ_TOKEN }, id);
+  } catch (error) {
+    console.error('admin/analytics/visit', error instanceof Error ? error.message : error);
+    notice = 'Could not read the database. See the runtime logs.';
+    unavailable = true;
+  }
+} else if (import.meta.env.DEV && Astro.url.searchParams.get('sample') !== '0') {
+  const { sampleVisit } = await import('../../../../lib/sampleDb');
+  visit = sampleVisit(id);
+  notice = 'Sample data: no database is configured.';
+} else {
+  notice = 'No database configured: set TURSO_DATABASE_URL and TURSO_READ_TOKEN.';
+  unavailable = true;
+}
+const missing = !visit && !unavailable;
+if (missing) Astro.response.status = 404;
+
+const afterText = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
+---
+
+<!doctype html>
+<html lang="en" data-theme={dark ? 'dark' : 'light'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content={dark ? 'dark' : 'light'} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Visit {id.slice(0, 8)} · Analytics</title>
+  </head>
+  <body>
+    <header>
+      <div>
+        <a class="back" href={backHref}>← Analytics</a>
+        <h1>Visit</h1>
+        <p class="muted">
+          {visit ? `${timeText(visit.ts)} UTC · ` : ''}<code>{id}</code>
+        </p>
+      </div>
+      <ThemeToggle href={themeHref} dark={dark} />
+    </header>
+
+    {notice && <p class="notice" role="status">{notice}</p>}
+
+    {
+      missing && (
+        <p class="muted">
+          No visit with this ID. Check the address, or <a href={backHref}>go back to the list</a>.
+        </p>
+      )
+    }
+
+    {
+      visit && (
+        <main>
+          <section class="panel" aria-labelledby="facts-title">
+            <h2 id="facts-title">Where it came from</h2>
+            <dl>
+              {visit.facts.map(([label, value]) => (
+                <div>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section class="panel" aria-labelledby="timeline-title">
+            <h2 id="timeline-title">Timeline</h2>
+            <p class="muted small">
+              In order, counting from the first event.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="num">After</th>
+                    <th>What</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visit.items.map((item) => (
+                    <tr class:list={{ failed: item.kind === 'error' }}>
+                      <td class="num">{afterText(item.after)}</td>
+                      <td class:list={{ muted: item.kind === 'view' }}>{item.label}</td>
+                      <td class="detail">{item.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {visit.vitals.length > 0 && (
+            <section class="panel" aria-labelledby="vitals-title">
+              <h2 id="vitals-title">Web Vitals</h2>
+              <p class="muted small">
+                Each is reported once per page view, so none has a time of its own.
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th class="num">Value</th>
+                      <th>Rating</th>
+                      <th>Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visit.vitals.map((v) => (
+                      <tr>
+                        <td>{v.metric}</td>
+                        <td class="num">{v.value}</td>
+                        <td>{v.rating}</td>
+                        <td class="detail">{v.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </main>
+      )
+    }
+  </body>
+</html>
+
+<style>
+  /*
+   * Top-level rules are elements and general-purpose utilities only. Everything else is nested
+   * under the element that holds it, so a class name never leaks outside its own block.
+   */
+  * {
+    box-sizing: border-box;
+  }
+  h1,
+  h2 {
+    margin: 0;
+    letter-spacing: var(--tracking-tight);
+  }
+  h1 {
+    font-size: var(--fs-heading-lg);
+  }
+  h2 {
+    font-size: var(--fs-lg);
+  }
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    word-break: break-all;
+  }
+  a {
+    color: inherit;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 0.2em;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+  th,
+  td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    text-align: start;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  /* The panel's own edge closes the table: no line under the last row. */
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  th {
+    color: var(--fg-muted);
+    font-weight: 500;
+  }
+
+  /* General-purpose utilities */
+  .muted {
+    color: var(--fg-muted);
+  }
+  .small {
+    font-size: var(--fs-xs);
+  }
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  body {
+    margin: 0 auto;
+    max-width: 64rem;
+    padding: var(--space-8) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    color: var(--fg);
+    background: var(--bg);
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+
+      .back {
+        display: inline-block;
+        margin-bottom: var(--space-2);
+        font-size: var(--fs-sm);
+        color: var(--fg-muted);
+      }
+    }
+
+    .notice {
+      margin-bottom: var(--space-6);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-size: var(--fs-sm);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bento-gap);
+
+      .panel {
+        padding: var(--tile-pad);
+        background: var(--tile);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-tile);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+      }
+
+      dl {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: var(--space-3) var(--space-6);
+
+        dt {
+          font-size: var(--fs-xs);
+          color: var(--fg-muted);
+        }
+        dd {
+          overflow-wrap: anywhere;
+        }
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+      td.detail {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        word-break: break-word;
+      }
+      tr.failed td {
+        color: var(--danger);
+      }
+    }
+  }
+</style>

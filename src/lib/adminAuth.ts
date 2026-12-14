@@ -35,3 +35,32 @@ export async function isAuthorized(header: string | null, password: string): Pro
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
   return diff === 0;
 }
+
+/** Headers for every admin response: never cached, never indexed. */
+export const privateHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
+/**
+ * The 401 response for a request that may not see the admin pages, or undefined when it may.
+ * Locked when no password is set, except on the local dev server (`dev`).
+ */
+export async function denyUnlessAdmin(
+  request: Request,
+  password: string | undefined,
+  dev: boolean,
+): Promise<Response | undefined> {
+  const allowed = password
+    ? await isAuthorized(request.headers.get('authorization'), password)
+    : dev;
+  if (allowed) return undefined;
+  return new Response('Authentication required.\n', {
+    status: 401,
+    headers: {
+      ...privateHeaders,
+      'WWW-Authenticate': AUTH_CHALLENGE,
+      'Content-Type': 'text/plain',
+    },
+  });
+}
