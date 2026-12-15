@@ -130,14 +130,14 @@ FROM vitals WHERE metric = 'LCP' GROUP BY day ORDER BY day DESC;
 
 ### Dashboard
 
-[`/admin/analytics`](src/pages/admin/analytics.astro) shows the same data without a shell: key figures (page views, visitors, returning visitors, median engaged time, share reaching the contact section), page views per day, engaged-time buckets, how far visitors read, the contact funnel with form results and profile clicks, jobs opened, in-page navigation and language switches, sources, countries and cities, browsers, operating systems, devices, page vs browser language, Web Vitals (p75 and share rated good, and LCP, INP and CLS per day against their thresholds) and the top JavaScript errors. Pick 7, 30 or 90 days at the top (`?range=`). Days are UTC days.
+[`/admin/analytics`](src/pages/admin/analytics.astro) shows the same data without a shell: key figures (page views, visitors, returning visitors, median engaged time, share reaching the contact section), page views per day, engaged-time buckets, how far visitors read, the contact funnel with form results and profile clicks, jobs opened, in-page navigation and language switches, sources, countries and cities, browsers, operating systems, devices, page vs browser language, Web Vitals (p75 and share rated good, and LCP, INP and CLS per day against their thresholds) and the top JavaScript errors. A Recent visits panel lists the newest page views; each links to [`/admin/analytics/visit/<id>`](src/pages/admin/analytics/visit/%5Bid%5D.astro), which shows that one page view in full: where it came from and everything it reported as a timeline (events and errors with the time since the first event, then its Web Vitals, which have no time of their own). That page reads the four tables for the visit straight from Turso, so a visit that just happened is there at once, while the dashboard's lists follow the 5-minute cache (use Refresh). Pick 7, 30 or 90 days at the top (`?range=`). Days are UTC days.
 
 **Filters:** click a country, city, browser, OS, device, language or source to narrow the whole page to those page views. Filters add up, show as chips at the top (× removes one, "Clear all" removes all) and live in the address, so a filtered view can be bookmarked: `country`, `city`, `browser`, `os`, `device` (mobile, tablet, desktop), `lang` (page language: en, es), `blang` (browser language, e.g. `es`) and `source` (as the Sources table shows it, e.g. `linkedin.com`, `acme` for `?ref=acme`, `newsletter / winter` for utm, `(direct)`). `?` stands for unknown, e.g. `country=?`. The site has only two pages, `/` and `/es/`, so the page-language filter is also the page filter. With few matching page views (under 20), the page says so: percentages then swing a lot, and with a city and a source combined, a result can come down to one person.
 
 - **Access:** HTTP Basic Auth. The browser asks for a password, which is checked against `ADMIN_PASSWORD` (any username). If `ADMIN_PASSWORD` is not set, the page answers 401 to everyone, except in `pnpm dev`. Use a long random password (e.g. `openssl rand -base64 24`). Basic Auth sends it with every request, so only open the page over HTTPS.
-- **Never cached or indexed:** the route is excluded from ISR in `astro.config.mjs` (a cached copy would be served without the password) and answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
+- **Never cached or indexed:** the route is excluded from ISR in `astro.config.mjs` (a cached copy would be served without the password) and answers with `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`. Only the rows read from the database are cached, on the server (see **Cost**).
 - **Read-only:** it reads with `TURSO_READ_TOKEN`, a read-only token, never with the collector's `TURSO_AUTH_TOKEN`, so it can't change data.
-- **Cost:** the whole page is one request to Turso with 14 `GROUP BY` queries ([`src/lib/dashboard.ts`](src/lib/dashboard.ts)). Each reads the rows in the range of one table once or twice and returns a few aggregated rows, so a page load reads a few times as many rows as the range holds, far below the free plan's monthly allowance. With filters, each query also looks up the matching page views in `visits` (and `events` for device and page language), which roughly doubles that. Percentiles and the median are computed in SQL with window functions (nearest rank).
+- **Cost:** four statements read the last 90 days of `visits`, `events`, `vitals` and `errors` as plain rows ([`src/lib/dashboardRows.ts`](src/lib/dashboardRows.ts)), and the page computes every number from them in TypeScript, including percentiles and the median (nearest rank). The rows are kept for 5 minutes in Vercel's Runtime Cache ([`src/lib/dashboardCache.ts`](src/lib/dashboardCache.ts)), so page loads, range changes and filter clicks within that time don't reach Turso, and a cache miss costs one request with those four statements. A miss reads every row of the last 90 days once, which is far below the free plan's monthly allowance when the cache absorbs the repeat loads. Refresh in the page (`?refresh=1`) skips the cache and reads the database again. The cache is per region and server side only: it is never a CDN cache, because the page sits behind a password.
 - **No JavaScript:** charts are inline SVG rendered on the server, in the site's colours from `tokens.css`. Hover a bar or a day for its value. Each daily chart has a table view.
 - **Locally:** `pnpm dev` and open http://localhost:4321/admin/analytics. Without a database it shows made-up sample data (with a banner saying so; filters change only its links, not its numbers) and `?sample=0` shows the empty state. To see real numbers, put `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN` in `.env.local`; with `ADMIN_PASSWORD` there too, the dev server asks for it like production does.
 
@@ -193,22 +193,29 @@ The page is server-rendered with ISR, so the CDN caches it and it refreshes on e
     │   ├── contactErrors.ts  # contact form error codes, shared by the page and the endpoint
     │   ├── analytics.ts      # event names and values shared by the tracker and /api/collect
     │   ├── turso.ts          # minimal Turso HTTP client (fetch, no driver)
-    │   ├── dashboard.ts      # /admin/analytics queries (aggregated in SQL) and their data
-    │   ├── dashboardSample.ts # made-up dashboard data for `pnpm dev` without a database
+    │   ├── dashboard.ts      # /admin/analytics ranges, filters and the shape of its data
+    │   ├── dashboardRows.ts  # the four row statements, and the dashboard's numbers computed from them
+    │   ├── dashboardCache.ts # keeps those rows for 5 minutes in Vercel's Runtime Cache
+    │   ├── dashboardSample.ts # made-up tables for `pnpm dev` without a database
+    │   ├── sampleDb.ts       # runs the real statements on them in an in-memory SQLite (dev only)
     │   ├── adminAuth.ts      # HTTP Basic Auth check for the admin pages
+    │   ├── visitDetail.ts    # one page view's rows, merged into a timeline
     │   ├── userAgent.ts      # browser and OS families for analytics
     │   └── resend.ts         # minimal Resend API client (fetch, no SDK)
     ├── styles/
     │   ├── tokens.css        # custom properties, light-dark() palette
     │   └── global.css        # native nesting, tiles + 12-column bento grid, scroll-driven animations, view transition
-    ├── layouts/Layout.astro  # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
+    ├── layouts/
+    │   ├── Layout.astro      # <head>, SEO/JSON-LD, theme script, Vercel Analytics + Speed Insights
+    │   └── AdminLayout.astro # admin pages: document, head, shared styles, page width
     ├── components/           # ResumePage (body shared by / and /es/), Header, Hero (bento tiles),
     │                         # Section, Work, Skills, Contact, Footer, BackToTop, Tracker
-    │   └── admin/            # BarList, DailyChart: server-rendered SVG charts for the dashboard
+    │   └── admin/            # BarList, DailyChart, ThemeToggle for the admin pages
     └── pages/
         ├── index.astro       # English  →  /
         ├── es/index.astro    # Spanish  →  /es/
         ├── admin/analytics.astro  # password-protected analytics dashboard (never cached)
+        ├── admin/analytics/visit/[id].astro  # one page view in full
         └── api/
             ├── contact.ts    # Resend endpoint (Vercel Function)
             └── collect.ts    # analytics events, Web Vitals + errors → Turso (production only)
