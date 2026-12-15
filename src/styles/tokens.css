@@ -53,19 +53,20 @@
   --tile-pad: 26px;
   --bento-gap: 16px;
 
-  --lime: oklch(0.929 0.221 124.44);
+  /* The original neon lime. Dark theme fills and the light theme's derived text colours start here. */
+  --lime-base: oklch(0.929 0.221 124.44);
+  /* Fill for lime panels: neon on dark, a calmer olive on light. */
+  --lime: light-dark(oklch(0.82 0.13 122), var(--lime-base));
   --pink-base: oklch(0.743 0.214 339.8);
-  --neutral: oklch(0.954 0.011 95.2);
+  --neutral: oklch(0.954 0.014 145);
 
   --on-lime: oklch(from var(--neutral) calc(l - 0.8) 0 h);
 
-  --pink: light-dark(
-    oklch(from var(--pink-base) calc(l + 0.049) calc(c * 0.79) h),
-    var(--pink-base)
-  );
+  /* Dusty rose on light, so the Contact panel isn't louder than the olive lime. Dark keeps the base. */
+  --pink: light-dark(oklch(0.8 0.1 345), var(--pink-base));
   --on-pink: oklch(from var(--pink-base) calc(l - 0.593) calc(c * 0.31) calc(h - 5.4));
 
-  --on-lime-muted: oklch(from var(--lime) calc(l - 0.605) calc(c * 0.36) h);
+  --on-lime-muted: oklch(from var(--lime-base) calc(l - 0.605) calc(c * 0.36) h);
   --on-pink-muted: oklch(from var(--pink-base) calc(l - 0.456) calc(c * 0.51) h);
 
   --bg: light-dark(var(--neutral), oklch(from var(--neutral) calc(l - 0.8) 0 h));
@@ -100,7 +101,7 @@
   );
 
   --accent: light-dark(
-    oklch(from var(--lime) calc(l - 0.42) calc(c * 0.6) calc(h + 3.6)),
+    oklch(from var(--lime-base) calc(l - 0.42) calc(c * 0.6) calc(h + 3.6)),
     var(--lime)
   );
   --success: light-dark(#047857, #6ee7b7);
@@ -108,7 +109,7 @@
 
   --grad-from: light-dark(oklch(from var(--neutral) calc(l - 0.8) 0 h), var(--lime));
   --grad-to: light-dark(
-    oklch(from var(--lime) calc(l - 0.35) calc(c * 0.69) calc(h + 4.5)),
+    oklch(from var(--lime-base) calc(l - 0.35) calc(c * 0.69) calc(h + 4.5)),
     oklch(from var(--neutral) calc(l + 0.012) calc(c * 0.45) calc(h + 11))
   );
 

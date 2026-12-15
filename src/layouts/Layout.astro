@@ -65,7 +65,7 @@ const alternates = (Object.keys(languages) as Lang[]).map((code) => ({
     <script is:inline>
       window.setTheme = (theme, persist) => {
         document.documentElement.dataset.theme = theme;
-        document.getElementById('theme-color')?.setAttribute('content', theme === 'light' ? '#f2f0e8' : '#0c0c0c');
+        document.getElementById('theme-color')?.setAttribute('content', theme === 'light' ? '#eaf2ea' : '#0c0c0c');
         if (persist) { try { localStorage.setItem('theme', theme); } catch {} }
       };
       {
