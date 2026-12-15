@@ -297,25 +297,15 @@ details[open] .plus-icon {
 }
 
 .gradient-text {
-  background-image: linear-gradient(90deg, var(--grad-from), var(--grad-to) 60%, var(--grad-from));
-  background-size: 160% 100%;
-  background-position: 0% 50%;
+  /* Static on purpose: an animated gradient put the highlight on a different letter each visit.
+     Diagonal, so a name stacked on two lines goes from --grad-from (top left) to --grad-to (bottom right). */
+  background-image: linear-gradient(160deg, var(--grad-from) 15%, var(--grad-to) 90%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
 
   padding-bottom: 0.08em;
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: gradient-shift 12s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes gradient-shift {
-  to {
-    background-position: 100% 50%;
-  }
 }
 
 .bento {
@@ -410,6 +400,9 @@ details[open] .plus-icon {
   [data-enter] {
     animation: enter-up 800ms var(--ease-out) backwards;
     animation-delay: calc(var(--i, 0) * 45ms);
+    /* The entrance starts 2rem low. Without this the browser picks one of these elements as its
+       scroll anchor, so a refresh at the top restores the page ~2rem down, and again on each refresh. */
+    overflow-anchor: none;
   }
 
   h1[data-enter] {

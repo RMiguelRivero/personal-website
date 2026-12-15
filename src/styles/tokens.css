@@ -122,6 +122,15 @@
   --dur: 240ms;
 }
 
+/*
+  Breakpoints. CSS variables can't be used in media queries, so these are written as literals
+  everywhere; keep them in sync with this legend.
+    30rem  xs  large phones: the hero name and role sit side by side from here
+    40rem  sm  large phones, landscape
+    48rem  md  tablet: below it most layouts are "mobile" (stacked)
+    64rem  lg  small desktop
+    80rem  xl  wide desktop
+*/
 @media (width >= 48rem) {
   :root {
     --fs-lg: 1.25rem;

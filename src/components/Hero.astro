@@ -297,7 +297,8 @@ const clockLocale = localeTags[lang].bcp47;
   .role {
     display: block;
     color: var(--fg);
-    font-size: var(--fs-subtitle);
+    /* Match the bento intro text so the role never reads smaller than the copy below it. */
+    font-size: var(--fs-title);
     font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1.05;
@@ -309,7 +310,7 @@ const clockLocale = localeTags[lang].bcp47;
     display: none;
   }
 
-  @media (width >= 64rem) {
+  @media (width >= 30rem) {
     .name {
       display: flex;
       align-items: last baseline;
