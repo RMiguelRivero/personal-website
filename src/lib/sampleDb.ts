@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { type DashboardRows, decodeRows, rowStatements, rowsSince } from './dashboardRows';
 import { type SampleTables, sampleTables } from './dashboardSample';
+import { buildVisit, type VisitDetail, visitStatements } from './visitDetail';
 import { type Row, type SqlValue, type Statement } from './turso';
 
 /** Columns of each table, in the order the sample rows are inserted. */
@@ -101,6 +102,16 @@ export function sampleRows(now = Date.now()): DashboardRows {
   try {
     const since = rowsSince(now);
     return decodeRows(runSqlite(db, rowStatements(since)), since, now);
+  } finally {
+    db.close();
+  }
+}
+
+/** One page view of the sample, as the real path would read it from Turso. */
+export function sampleVisit(visit: string, now = Date.now()): VisitDetail | null {
+  const db = openSampleDb(sampleTables(now));
+  try {
+    return buildVisit(runSqlite(db, visitStatements(visit)));
   } finally {
     db.close();
   }

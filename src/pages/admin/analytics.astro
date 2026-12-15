@@ -12,6 +12,10 @@
  *   database (src/lib/sampleDb.ts), so filters change the numbers. `?sample=0` shows the empty state.
  * - Filters: `?country=ES&device=mobile…` (see filterKeys) narrow every panel. Clicking a row in
  *   Countries, Cities, Browsers, OS, Devices, Language or Sources adds its filter.
+ * - One visit: the Recent visits panel lists the newest page views (matching the filters). Each
+ *   links to /admin/analytics/visit/<id>, which shows that page view in full. The list comes from
+ *   the cached rows, so a visit from the last few minutes appears after Refresh.
+ * - Shell: the document, head, page width (80rem), header layout, notices, headings, tables and utilities come from src/layouts/AdminLayout.astro, shared with the visit page.
  * - Theme: light unless the address has `?theme=dark`. The toggle in the header is a link that
  *   adds or removes it, and every other link keeps it, so it lasts while you click around but is
  *   never stored: a fresh visit is light again.
@@ -23,10 +27,12 @@
  *   is excluded.
  */
 import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import AdminLayout from '../../layouts/AdminLayout.astro';
 import BackToTop from '../../components/BackToTop.astro';
 import BarList from '../../components/admin/BarList.astro';
 import DailyChart from '../../components/admin/DailyChart.astro';
-import { AUTH_CHALLENGE, isAuthorized } from '../../lib/adminAuth';
+import ThemeToggle from '../../components/admin/ThemeToggle.astro';
+import { denyUnlessAdmin, privateHeaders } from '../../lib/adminAuth';
 import { getDashboardRows } from '../../lib/dashboardCache';
 import {
   coreVitals,
@@ -43,29 +49,11 @@ import {
   vitalThresholds,
 } from '../../lib/dashboard';
 import { dashboardFromRows } from '../../lib/dashboardRows';
-import '../../styles/tokens.css';
 
 export const prerender = false;
 
-const privateHeaders = {
-  'Cache-Control': 'no-store',
-  'X-Robots-Tag': 'noindex, nofollow',
-};
-
-// Locked when no password is set, except on the local dev server.
-const allowed = ADMIN_PASSWORD
-  ? await isAuthorized(Astro.request.headers.get('authorization'), ADMIN_PASSWORD)
-  : import.meta.env.DEV;
-if (!allowed) {
-  return new Response('Authentication required.\n', {
-    status: 401,
-    headers: {
-      ...privateHeaders,
-      'WWW-Authenticate': AUTH_CHALLENGE,
-      'Content-Type': 'text/plain',
-    },
-  });
-}
+const denied = await denyUnlessAdmin(Astro.request, ADMIN_PASSWORD, import.meta.env.DEV);
+if (denied) return denied;
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 
 const now = Date.now();
@@ -176,6 +164,9 @@ const filterHref = (filter: Filters | undefined) => {
   return hrefWith(changes);
 };
 const linkFor = (item: Count) => filterHref(item.filter);
+const timeText = (ts: number) => new Date(ts).toISOString().slice(5, 16).replace('T', ' ');
+/** The page of one visit. Like every link here, it keeps the theme. */
+const visitHref = (visit: string) => `/admin/analytics/visit/${visit}${dark ? '?theme=dark' : ''}`;
 const clearHref = hrefWith(Object.fromEntries(filterKeys.map((k) => [k, undefined])));
 /** Below this many page views, percentages swing a lot from one visit to the next. */
 const FEW_VIEWS = 20;
@@ -198,19 +189,10 @@ const funnel = [
   { label: 'Started form', value: data.contact.started },
   { label: 'Sent message', value: data.contact.succeeded },
 ];
+const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`;
 ---
 
-<!doctype html>
-<html lang="en" data-theme={dark ? 'dark' : 'light'}>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content={dark ? 'dark' : 'light'} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Analytics · last {range} days{filtered ? ' · filtered' : ''}</title>
-  </head>
-  <body id="top">
+<AdminLayout title={title} dark={dark} bodyId="top">
     <header>
       <div>
         <h1>Analytics</h1>
@@ -235,24 +217,7 @@ const funnel = [
         </p>
       </div>
       <div class="controls">
-        <a
-          class="theme-toggle"
-          href={themeHref}
-          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={dark ? 'Light mode' : 'Dark mode'}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="sun">
-            <circle cx="12" cy="12" r="4" fill="currentColor" />
-            <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path
-                d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-              />
-            </g>
-          </svg>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="moon">
-            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor" />
-          </svg>
-        </a>
+        <ThemeToggle href={themeHref} dark={dark} />
         <nav aria-label="Date range">
           {
             ranges.map((r) => (
@@ -333,6 +298,67 @@ const funnel = [
               <span class="kpi-value">{percent(kpis.reachedContact, kpis.views)}</span>
               <span class="kpi-note">{fmt.format(kpis.reachedContact)} page views</span>
             </div>
+          </section>
+
+          <section class="panel wide" aria-labelledby="recent-title">
+            <h3 id="recent-title">Recent visits</h3>
+            <p class="hint">
+              The newest page views that match the filters, up to 20. Click the chevron to see
+              everything that visit did.
+            </p>
+            {
+              data.recent.length === 0 ? (
+                <p class="muted">No data yet</p>
+              ) : (
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Time (UTC)</th>
+                        <th>Place</th>
+                        <th>Browser</th>
+                        <th>Device</th>
+                        <th>Source</th>
+                        <th class="num">Events</th>
+                        <th class="num">Engaged</th>
+                        <th class="go">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.recent.map((v) => (
+                        <tr>
+                          <td class="when">{timeText(v.ts)}</td>
+                          <td>{v.place}</td>
+                          <td>{v.tech}</td>
+                          <td class="muted">{v.device ?? '–'}</td>
+                          <td>{v.source}</td>
+                          <td class="num">{fmt.format(v.events)}</td>
+                          <td class="num">{duration(v.engaged)}</td>
+                          <td class="go">
+                            <a
+                              href={visitHref(v.visit)}
+                              aria-label={`Details for the visit at ${timeText(v.ts)} UTC`}
+                              title="Details"
+                            >
+                              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                                <path
+                                  d="M9 6l6 6-6 6"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                />
+                              </svg>
+                            </a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }
           </section>
 
           <section class="panel wide">
@@ -585,8 +611,7 @@ const funnel = [
       } catch {}
       document.querySelector(`[data-tracking="${excluded ? 'excluded' : 'tracked'}"]`)?.removeAttribute('hidden');
     </script>
-  </body>
-</html>
+</AdminLayout>
 
 <style>
   /*
@@ -596,60 +621,12 @@ const funnel = [
   * {
     box-sizing: border-box;
   }
-  /* Page title, section title, panel title, and the sub-heading inside a panel. */
-  h1,
-  h2,
-  h3,
-  h4 {
-    margin: 0;
-    letter-spacing: var(--tracking-tight);
-  }
-  h1 {
-    font-size: var(--fs-heading-lg);
-  }
-  h2 {
-    font-size: var(--fs-heading);
-  }
-  h3 {
-    font-size: var(--fs-lg);
-  }
-  h4 {
-    margin-top: var(--space-3);
-    font-size: var(--fs-sm);
-    color: var(--fg-muted);
-    font-weight: 600;
-  }
-
   :root {
     scroll-behavior: smooth;
 
     @media (prefers-reduced-motion: reduce) {
       scroll-behavior: auto;
     }
-  }
-  p {
-    margin: 0;
-  }
-  code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--fs-sm);
-  }
-  th,
-  td {
-    padding: var(--space-2) var(--space-3) var(--space-2) 0;
-    text-align: start;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-  }
-  th {
-    color: var(--fg-muted);
-    font-weight: 500;
   }
   td {
     a {
@@ -672,39 +649,47 @@ const funnel = [
       font-size: var(--fs-xs);
       word-break: break-all;
     }
-  }
+    &.when {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    /* The Details column fits its title, and its link fills the whole cell, so the entire cell
+       is clickable. */
+    &.go {
+      width: 4rem;
+      padding: 0;
+      text-align: center;
+      height: 1px;
 
-  /* General-purpose utilities */
-  .muted {
-    color: var(--fg-muted);
+      a {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        color: var(--fg);
+        text-decoration: none;
+
+        &:hover {
+          background: var(--chip);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: -2px;
+        }
+      }
+    }
   }
-  .small {
-    font-size: var(--fs-xs);
-  }
-  .num {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  th {
+    &.go {
+      width: 4rem;
+      text-align: center;
+      padding: var(--space-2) 0;
+    }
   }
 
   body {
-    margin: 0 auto;
-    max-width: 80rem;
-    padding: var(--space-8) var(--gutter) var(--space-16);
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    line-height: 1.45;
-    color: var(--fg);
-    background: var(--bg);
-
     header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      justify-content: space-between;
-      gap: var(--space-4);
-      margin-bottom: var(--space-6);
-
       .freshness a {
         color: inherit;
         text-decoration-color: var(--border-strong);
@@ -716,44 +701,6 @@ const funnel = [
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-3);
-
-        /* The main page's theme button (src/components/Header.astro): the sun shows in light mode
-           and the moon in dark mode, stacked in one round button. Here it is a link, see the doc
-           comment. */
-        .theme-toggle {
-          display: grid;
-          place-items: center;
-          flex: none;
-          width: 2.25rem;
-          aspect-ratio: 1;
-          border: 1px solid var(--border);
-          border-radius: var(--radius-full);
-          background: var(--tile);
-          color: var(--fg);
-          transition:
-            background var(--dur),
-            color var(--dur),
-            border-color var(--dur);
-
-          &:hover {
-            background: var(--chip);
-          }
-          &:focus-visible {
-            outline: 2px solid var(--accent);
-            outline-offset: 3px;
-          }
-
-          svg {
-            grid-area: 1 / 1;
-            transition: color var(--dur);
-          }
-          .sun {
-            color: light-dark(var(--fg), transparent);
-          }
-          .moon {
-            color: light-dark(transparent, var(--fg));
-          }
-        }
 
         nav {
           display: flex;
@@ -783,12 +730,6 @@ const funnel = [
     }
 
     .notice {
-      margin-bottom: var(--space-6);
-      padding: var(--space-3) var(--space-4);
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      font-size: var(--fs-sm);
-
       &.warn {
         border-color: var(--danger);
       }

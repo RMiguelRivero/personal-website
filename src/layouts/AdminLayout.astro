@@ -1,0 +1,139 @@
+---
+/**
+ * Shared shell of the admin pages (/admin/analytics and /admin/analytics/visit/<id>): the
+ * document, its head, the theme, and the look the pages share (page width, header layout,
+ * notices, headings, tables, utilities). Each page adds its own header and content through the
+ * slot and keeps only the styles specific to it.
+ */
+import '../styles/tokens.css';
+
+interface Props {
+  /** The browser-tab title. */
+  title: string;
+  /** Dark theme, from `?theme=dark`. */
+  dark: boolean;
+  /** An id for <body>, for a page that needs it as an anchor target. */
+  bodyId?: string;
+}
+const { title, dark, bodyId } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme={dark ? 'dark' : 'light'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content={dark ? 'dark' : 'light'} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body id={bodyId}>
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  /*
+   * Top-level rules are elements and general-purpose utilities only. Everything else is nested
+   * under the element that holds it, so a class name never leaks outside its own block.
+   */
+  /* Page title, section title, panel title, and the sub-heading inside a panel. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+    letter-spacing: var(--tracking-tight);
+  }
+  h1 {
+    font-size: var(--fs-heading-lg);
+  }
+  h2 {
+    font-size: var(--fs-heading);
+  }
+  h3 {
+    font-size: var(--fs-lg);
+  }
+  h4 {
+    margin-top: var(--space-3);
+    font-size: var(--fs-sm);
+    color: var(--fg-muted);
+    font-weight: 600;
+  }
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    word-break: break-all;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+  th,
+  td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    text-align: start;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  /* The panel's own edge closes a table: no line under the last row. */
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  th {
+    color: var(--fg-muted);
+    font-weight: 500;
+  }
+
+  /* General-purpose utilities */
+  .muted {
+    color: var(--fg-muted);
+  }
+  .small {
+    font-size: var(--fs-xs);
+  }
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  body {
+    box-sizing: border-box;
+    margin: 0 auto;
+    max-width: 80rem;
+    padding: var(--space-8) var(--gutter) var(--space-16);
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    color: var(--fg);
+    background: var(--bg);
+
+    /* The page header: a title block on the left, controls on the right. */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-6);
+    }
+
+    /* Written as `p.notice` so it outranks a page's own `p { margin: 0 }` whatever the source order. */
+    > p.notice {
+      margin-bottom: var(--space-6);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-size: var(--fs-sm);
+    }
+  }
+</style>

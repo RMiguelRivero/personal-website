@@ -25,6 +25,8 @@ CREATE INDEX IF NOT EXISTS events_name_ts ON events (name, ts);
 -- engaged_time is sent again each time the page is hidden, with the running total: one row per
 -- page view, updated in place (see src/pages/api/collect.ts).
 CREATE UNIQUE INDEX IF NOT EXISTS events_engaged_visit ON events (visit) WHERE name = 'engaged_time';
+-- One page view's events, for /admin/analytics/visit/<id>: without it that lookup reads every row.
+CREATE INDEX IF NOT EXISTS events_visit ON events (visit);
 
 -- Core Web Vitals, one row per metric per page view. A later report of the same metric
 -- (INP and CLS can grow after the page was first hidden) replaces the earlier one.
@@ -61,6 +63,8 @@ CREATE TABLE IF NOT EXISTS errors (
   col     INTEGER
 );
 CREATE INDEX IF NOT EXISTS errors_ts ON errors (ts);
+-- One page view's errors, for /admin/analytics/visit/<id>.
+CREATE INDEX IF NOT EXISTS errors_visit ON errors (visit);
 
 -- Returning visitors without storing anything in the browser. For each page view, /api/collect
 -- stores visitor = SHA-256(monthly salt + IP address + user agent), truncated. The IP address and

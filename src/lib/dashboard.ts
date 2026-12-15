@@ -70,6 +70,22 @@ export interface ErrorRow {
   lastSeen: number; // epoch ms
 }
 
+/** One page view in the "Recent visits" list. */
+export interface RecentVisit {
+  visit: string;
+  ts: number; // epoch ms
+  /** "Madrid, ES", "ES" or "–". */
+  place: string;
+  /** "Chrome · macOS". */
+  tech: string;
+  device: string | null;
+  /** The Sources panel's label for the visit. */
+  source: string;
+  /** Engagement events, not counting the engaged-time total. */
+  events: number;
+  engaged: number | null; // seconds
+}
+
 export interface DashboardData {
   range: RangeDays;
   /** UTC days in the range, oldest first. */
@@ -107,6 +123,8 @@ export interface DashboardData {
   vitals: VitalSummary[];
   vitalsDaily: Record<CoreVital, DailyPoint[]>;
   errors: ErrorRow[];
+  /** The newest page views that match the filters. Set by `dashboardFromRows`. */
+  recent: RecentVisit[];
 }
 
 /* ---------- Range ---------- */
@@ -369,6 +387,7 @@ export function toDashboard(range: RangeDays, days: string[], results: Row[][]):
       views: num(row[4]),
       lastSeen: num(row[5]),
     })),
+    recent: [],
   };
 }
 
