@@ -4,15 +4,16 @@
  * errors), and its Web Vitals. Opened from the Recent visits panel of /admin/analytics.
  *
  * - Access, headers and theme work as on the dashboard (`?theme=dark`, never stored).
+ * - Shell: the document, head, page width, header layout, notices, headings, tables and utilities come from src/layouts/AdminLayout.astro, shared with the dashboard.
  * - Data: the four tables for this `visit` ID, read straight from Turso (src/lib/visitDetail.ts),
  *   not from the dashboard's cache, so a visit that just happened shows at once. In `pnpm dev`
  *   without a database it reads the same sample as the dashboard.
  */
 import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import ThemeToggle from '../../../../components/admin/ThemeToggle.astro';
 import { denyUnlessAdmin, privateHeaders } from '../../../../lib/adminAuth';
 import { fetchVisit, VISIT_ID, type VisitDetail } from '../../../../lib/visitDetail';
-import '../../../../styles/tokens.css';
 
 export const prerender = false;
 
@@ -21,6 +22,7 @@ if (denied) return denied;
 for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
 
 const id = Astro.params.id ?? '';
+const title = `Visit ${id.slice(0, 8)} · Analytics`;
 const dark = Astro.url.searchParams.get('theme') === 'dark';
 const themed = (path: string) => (dark ? `${path}?theme=dark` : path);
 const backHref = themed('/admin/analytics');
@@ -55,17 +57,7 @@ const afterText = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFix
 const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
 ---
 
-<!doctype html>
-<html lang="en" data-theme={dark ? 'dark' : 'light'}>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content={dark ? 'dark' : 'light'} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Visit {id.slice(0, 8)} · Analytics</title>
-  </head>
-  <body>
+<AdminLayout title={title} dark={dark}>
     <header>
       <div>
         <a class="back" href={backHref}>← Analytics</a>
@@ -91,7 +83,7 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
       visit && (
         <main>
           <section class="panel" aria-labelledby="facts-title">
-            <h2 id="facts-title">Where it came from</h2>
+            <h3 id="facts-title">Where it came from</h3>
             <dl>
               {visit.facts.map(([label, value]) => (
                 <div>
@@ -103,7 +95,7 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
           </section>
 
           <section class="panel" aria-labelledby="timeline-title">
-            <h2 id="timeline-title">Timeline</h2>
+            <h3 id="timeline-title">Timeline</h3>
             <p class="muted small">
               In order, counting from the first event.
             </p>
@@ -131,7 +123,7 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
 
           {visit.vitals.length > 0 && (
             <section class="panel" aria-labelledby="vitals-title">
-              <h2 id="vitals-title">Web Vitals</h2>
+              <h3 id="vitals-title">Web Vitals</h3>
               <p class="muted small">
                 Each is reported once per page view, so none has a time of its own.
               </p>
@@ -162,8 +154,7 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
         </main>
       )
     }
-  </body>
-</html>
+</AdminLayout>
 
 <style>
   /*
@@ -172,27 +163,6 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
    */
   * {
     box-sizing: border-box;
-  }
-  h1,
-  h2 {
-    margin: 0;
-    letter-spacing: var(--tracking-tight);
-  }
-  h1 {
-    font-size: var(--fs-heading-lg);
-  }
-  h2 {
-    font-size: var(--fs-lg);
-  }
-  p,
-  dl,
-  dd {
-    margin: 0;
-  }
-  code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    word-break: break-all;
   }
   a {
     color: inherit;
@@ -203,72 +173,14 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
       text-decoration-color: currentColor;
     }
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--fs-sm);
-  }
-  th,
-  td {
-    padding: var(--space-2) var(--space-3) var(--space-2) 0;
-    text-align: start;
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-  /* The panel's own edge closes the table: no line under the last row. */
-  tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  th {
-    color: var(--fg-muted);
-    font-weight: 500;
-  }
-
-  /* General-purpose utilities */
-  .muted {
-    color: var(--fg-muted);
-  }
-  .small {
-    font-size: var(--fs-xs);
-  }
-  .num {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
   body {
-    margin: 0 auto;
-    max-width: 64rem;
-    padding: var(--space-8) var(--gutter) var(--space-16);
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    line-height: 1.45;
-    color: var(--fg);
-    background: var(--bg);
-
     header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      justify-content: space-between;
-      gap: var(--space-4);
-      margin-bottom: var(--space-6);
-
       .back {
         display: inline-block;
         margin-bottom: var(--space-2);
         font-size: var(--fs-sm);
         color: var(--fg-muted);
       }
-    }
-
-    .notice {
-      margin-bottom: var(--space-6);
-      padding: var(--space-3) var(--space-4);
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      font-size: var(--fs-sm);
     }
 
     main {
