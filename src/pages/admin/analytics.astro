@@ -14,7 +14,8 @@
  *   Countries, Cities, Browsers, OS, Devices, Language or Sources adds its filter.
  * - One visit: the Recent visits panel lists the newest page views (matching the filters). Each
  *   links to /admin/analytics/visit/<id>, which shows that page view in full. The list comes from
- *   the cached rows, so a visit from the last few minutes appears after Refresh.
+ *   the cached rows, so a visit from the last few minutes appears after Refresh. After a visit is
+ *   deleted from its page, this page shows a notice (`?deleted=`, see src/lib/visitDelete.ts).
  * - Shell: the document, head, page width (80rem), header layout, notices, headings, tables and utilities come from src/layouts/AdminLayout.astro, shared with the visit page.
  * - Theme: light unless the address has `?theme=dark`. The toggle in the header is a link that
  *   adds or removes it, and every other link keeps it, so it lasts while you click around but is
@@ -49,6 +50,7 @@ import {
   vitalThresholds,
 } from '../../lib/dashboard';
 import { dashboardFromRows } from '../../lib/dashboardRows';
+import { deletedNotice } from '../../lib/visitDelete';
 
 export const prerender = false;
 
@@ -78,6 +80,7 @@ if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
       // sticks to the page's links.
       const location = new URL(Astro.url);
       location.searchParams.delete('refresh');
+      location.searchParams.delete('deleted');
       return new Response(null, {
         status: 303,
         headers: { ...privateHeaders, Location: `${location.pathname}${location.search}` },
@@ -104,6 +107,10 @@ if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
     text: 'No database configured: set TURSO_DATABASE_URL and TURSO_READ_TOKEN.',
   };
 }
+
+// After a visit was deleted from its page (the notice is one we wrote; see visitDelete.ts).
+const gone = deletedNotice(Astro.url.searchParams.get('deleted'));
+if (gone && !notice) notice = { tone: 'info', text: gone };
 
 const { kpis } = data;
 const fmt = new Intl.NumberFormat('en');
@@ -134,6 +141,7 @@ const ago = (ms: number) => {
 /** This page's address with some parameters changed; undefined removes one. */
 const hrefWith = (changes: Record<string, string | undefined>) => {
   const url = new URL(Astro.url);
+  url.searchParams.delete('deleted');
   for (const [key, value] of Object.entries(changes)) {
     if (value === undefined) url.searchParams.delete(key);
     else url.searchParams.set(key, value);
