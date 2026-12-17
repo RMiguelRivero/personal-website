@@ -9,6 +9,7 @@
  * binary collation does, NULL sorts before any text or number, and NULL is its own group. Days are
  * UTC days.
  */
+import { assessBotVisit } from './botSignal';
 import {
   DAY,
   type DashboardData,
@@ -575,6 +576,20 @@ export function recentVisits(rows: DashboardRows, since: number, filters: Filter
         source: sourceOf(v),
         events: own.filter((e) => e.name !== 'engaged_time').length,
         engaged: own.find((e) => e.name === 'engaged_time')?.seconds ?? null,
+        bot: assessBotVisit({
+          events: own.map((e) => ({ name: e.name, ts: e.ts, section: e.detail })),
+          facts: {
+            country: v.country,
+            city: v.city,
+            browser: v.browser,
+            os: v.os,
+            browserLang: v.browserLang,
+            referrer: v.referrer,
+            ref: v.ref,
+            utmSource: v.utmSource,
+            device: own[0]?.device ?? null,
+          },
+        }),
       };
     });
 }

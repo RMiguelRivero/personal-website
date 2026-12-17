@@ -7,6 +7,7 @@
  * method.
  */
 import { engagedBuckets, sectionIds } from './analytics';
+import type { BotAssessment } from './botSignal';
 import type { Row } from './turso';
 
 export const ranges = [7, 30, 90] as const;
@@ -84,6 +85,7 @@ export interface RecentVisit {
   /** Engagement events, not counting the engaged-time total. */
   events: number;
   engaged: number | null; // seconds
+  bot: BotAssessment;
 }
 
 export interface DashboardData {

@@ -12,6 +12,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "test": "node --test 'src/**/*.test.ts'",
     "astro": "astro",
     "format": "biome format --write .",
     "format:check": "biome format ."

@@ -104,6 +104,7 @@
     var(--lime)
   );
   --success: light-dark(#047857, #6ee7b7);
+  --warning: light-dark(#d4910a, #fbbf24);
   --danger: light-dark(#b91c1c, #fca5a5);
 
   --grad-from: light-dark(oklch(from var(--neutral) calc(l - 0.8) 0 h), var(--lime));
