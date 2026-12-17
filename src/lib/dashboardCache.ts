@@ -1,7 +1,8 @@
 /**
  * Keeps the dashboard's rows in Vercel's Runtime Cache for five minutes, so page loads and filter
  * clicks within that time skip the database. Server side only, and never a CDN cache: the page
- * sits behind Basic Auth, so its data must not be shared between visitors at the edge.
+ * sits behind Basic Auth, so its data must not be shared between visitors at the edge. Deleting a
+ * visit drops the entry (invalidateDashboardRows), so the next load reads Turso.
  *
  * The Runtime Cache is per region and shared by every Hobby project in that region, so the
  * namespace keeps our keys apart. Entries survive deploys, so the key carries a version: bump it
@@ -93,4 +94,13 @@ export async function getDashboardRows(
   const rows = await fetchDashboardRows(db, now);
   await writeCache(rows);
   return { rows, cached: false };
+}
+
+/** Drops the cached rows so the next dashboard load reads Turso. Cache errors are logged, not thrown. */
+export async function invalidateDashboardRows(): Promise<void> {
+  try {
+    await cacheOf().delete(KEY);
+  } catch (error) {
+    console.error('analytics cache delete', error instanceof Error ? error.message : error);
+  }
 }

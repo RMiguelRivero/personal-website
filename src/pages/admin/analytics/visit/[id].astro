@@ -8,8 +8,17 @@
  * - Data: the four tables for this `visit` ID, read straight from Turso (src/lib/visitDetail.ts),
  *   not from the dashboard's cache, so a visit that just happened shows at once. In `pnpm dev`
  *   without a database it reads the same sample as the dashboard.
+ * - Delete: a "Delete this visit" button opens a confirm dialog, which POSTs to
+ *   .../visit/<id>/delete (src/pages/admin/analytics/visit/[id]/delete.ts). That is the only write
+ *   on the admin pages, and it uses TURSO_AUTH_TOKEN, the collector's write token. The control is
+ *   shown only when that token and the read token are set (Production), never in sample mode.
  */
-import { ADMIN_PASSWORD, TURSO_DATABASE_URL, TURSO_READ_TOKEN } from 'astro:env/server';
+import {
+  ADMIN_PASSWORD,
+  TURSO_AUTH_TOKEN,
+  TURSO_DATABASE_URL,
+  TURSO_READ_TOKEN,
+} from 'astro:env/server';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import ThemeToggle from '../../../../components/admin/ThemeToggle.astro';
 import { denyUnlessAdmin, privateHeaders } from '../../../../lib/adminAuth';
@@ -32,6 +41,8 @@ let visit: VisitDetail | null = null;
 let notice: string | undefined;
 /** True when the database could not be asked, so "no such visit" would be a guess. */
 let unavailable = false;
+/** True when the visit is made-up sample data, which must never offer a delete. */
+let sample = false;
 if (!VISIT_ID.test(id)) {
   // Not a visit ID: nothing to look up.
 } else if (TURSO_DATABASE_URL && TURSO_READ_TOKEN) {
@@ -45,6 +56,7 @@ if (!VISIT_ID.test(id)) {
 } else if (import.meta.env.DEV && Astro.url.searchParams.get('sample') !== '0') {
   const { sampleVisit } = await import('../../../../lib/sampleDb');
   visit = sampleVisit(id);
+  sample = true;
   notice = 'Sample data: no database is configured.';
 } else {
   notice = 'No database configured: set TURSO_DATABASE_URL and TURSO_READ_TOKEN.';
@@ -52,6 +64,14 @@ if (!VISIT_ID.test(id)) {
 }
 const missing = !visit && !unavailable;
 if (missing) Astro.response.status = 404;
+if (Astro.url.searchParams.get('delete') === 'failed') {
+  notice =
+    'Could not confirm the deletion. Reload to check whether this visit still exists, then try again. See the runtime logs.';
+}
+const canDelete = Boolean(visit && !sample && TURSO_AUTH_TOKEN);
+const deleteAction = `/admin/analytics/visit/${id}/delete`;
+const eventCount = visit?.items.filter((i) => i.kind === 'event').length ?? 0;
+const errorCount = visit?.items.filter((i) => i.kind === 'error').length ?? 0;
 
 const afterText = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
@@ -151,16 +171,63 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
               </div>
             </section>
           )}
+
+          {canDelete && (
+            <section class="panel danger" aria-labelledby="danger-title">
+              <h3 id="danger-title">Delete this visit</h3>
+              <p class="muted small">
+                Removes everything stored for this page view. This cannot be undone.
+              </p>
+              <button type="button" class="open-delete" hidden>Delete this visit…</button>
+            </section>
+          )}
         </main>
+      )
+    }
+
+    {
+      canDelete && visit && (
+        <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-desc">
+          <form method="post" action={deleteAction}>
+            <h2 id="delete-title">Delete this visit?</h2>
+            <div id="delete-desc">
+              <p>
+                This permanently deletes everything stored for this page view from the database: its
+                visit record, its events, its Web Vitals and its JavaScript errors. This cannot be
+                undone.
+              </p>
+              <p class="muted small">
+                Found now: 1 visit record, {eventCount} {eventCount === 1 ? 'event' : 'events'},{' '}
+                {visit.vitals.length} Web Vitals, {errorCount}{' '}
+                {errorCount === 1 ? 'error' : 'errors'}. The dashboard's totals will change.
+              </p>
+            </div>
+            <div class="actions">
+              <button type="submit" formmethod="dialog" formnovalidate autofocus class="cancel">
+                Cancel
+              </button>
+              <button type="submit" class="confirm">Delete permanently</button>
+            </div>
+          </form>
+        </dialog>
       )
     }
 </AdminLayout>
 
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#delete-dialog');
+  const open = document.querySelector<HTMLButtonElement>('.open-delete');
+  if (dialog && open) {
+    open.hidden = false;
+    open.addEventListener('click', () => dialog.showModal());
+    dialog.querySelector('form')?.addEventListener('submit', (event) => {
+      const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
+      if (submitter?.classList.contains('confirm')) submitter.disabled = true;
+    });
+  }
+</script>
+
 <style>
-  /*
-   * Top-level rules are elements and general-purpose utilities only. Everything else is nested
-   * under the element that holds it, so a class name never leaks outside its own block.
-   */
   * {
     box-sizing: border-box;
   }
@@ -222,6 +289,66 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
       }
       tr.failed td {
         color: var(--danger);
+      }
+      .danger {
+        border-color: var(--danger);
+      }
+      .open-delete {
+        border-color: var(--danger);
+        color: var(--danger);
+      }
+    }
+
+    button {
+      font: inherit;
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-strong);
+      background: var(--tile);
+      color: var(--fg);
+      cursor: pointer;
+      align-self: start;
+
+      &:hover {
+        background: var(--chip);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      &[hidden] {
+        display: none;
+      }
+    }
+
+    dialog {
+      width: min(32rem, calc(100vw - 2 * var(--gutter)));
+      padding: var(--tile-pad);
+      color: var(--fg);
+      background: var(--tile);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-tile);
+      box-shadow: var(--shadow-lift);
+
+      &::backdrop {
+        background: color-mix(in oklch, var(--bg) 60%, transparent);
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--space-3);
+      }
+      .confirm {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: light-dark(var(--neutral), var(--bg));
+        font-weight: 600;
       }
     }
   }
