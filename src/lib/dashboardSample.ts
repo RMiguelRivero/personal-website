@@ -2,7 +2,8 @@
  * Made-up table rows for the /admin/analytics dashboard in `pnpm dev`, when no database is
  * configured, so every panel can be reviewed locally. They have the shape of db/schema.sql's tables
  * and the odd cases that real data has (listed in `sampleTables`). Deterministic: the same UTC day
- * always gives the same rows. Used only in `pnpm dev` (through src/lib/sampleDb.ts) and by local
+ * always gives the same rows, except one scanner-like visit, which is stamped relative to `now`.
+ * Used only in `pnpm dev` (through src/lib/sampleDb.ts) and by local
  * checks, never in production.
  */
 import { bucketOf } from './analytics';
@@ -212,6 +213,8 @@ const errorKinds: Weighted<ErrorTemplate> = [
  *   values with ties and ratings from vitalThresholds
  * - JavaScript errors: a few messages, repeated across visits, some with a file, some with a file
  *   and no line, some with neither
+ * - one scanner-like page view (profile click, no contact section view), stamped after the latest
+ *   row, so it is the newest and shows the Possible bot flag
  */
 export function sampleTables(now = Date.now()): SampleTables {
   const rnd = random(SEED);
@@ -490,6 +493,41 @@ export function sampleTables(now = Date.now()): SampleTables {
     // The spike day gets extra page views on top of its normal count.
     const extra = day === SPIKE_DAY ? SPIKE_VIEWS : 0;
     for (let n = 0; n < views + extra; n++) pageView(dayStart, n >= views);
+  }
+
+  // One scanner-like visit, always the newest row, so Recent visits shows it at the top: a
+  // profile click with no contact section view. Written without the PRNG, so no other row moves.
+  const botStart =
+    tables.visits.reduce((latest, v) => Math.max(latest, Number(v.ts)), now) + 60_000;
+  const botVisit = 'bot00000-0000-4000-8000-0000000000b1';
+  tables.visits.push({
+    visit: botVisit,
+    visitor: null,
+    country: 'US',
+    city: 'Ashburn',
+    browser: 'Chrome',
+    os: 'Linux',
+    browser_lang: 'en-US',
+    referrer: null,
+    ref: null,
+    utm_source: null,
+    utm_medium: null,
+    utm_campaign: null,
+    ts: botStart + 8_000,
+  });
+  for (const [at, name, props] of [
+    [400, 'section_view', { section: 'top' }],
+    [1_200, 'contact_social_click', { network: 'linkedin' }],
+  ] as const) {
+    tables.events.push({
+      ts: botStart + at,
+      visit: botVisit,
+      path: '/',
+      lang: 'en',
+      device: 'desktop',
+      name,
+      props: JSON.stringify(props),
+    });
   }
   return tables;
 }

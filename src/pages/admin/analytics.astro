@@ -34,6 +34,7 @@ import BarList from '../../components/admin/BarList.astro';
 import DailyChart from '../../components/admin/DailyChart.astro';
 import ThemeToggle from '../../components/admin/ThemeToggle.astro';
 import { denyUnlessAdmin, privateHeaders } from '../../lib/adminAuth';
+import { botLikelihoodLabels } from '../../lib/botSignal';
 import { getDashboardRows } from '../../lib/dashboardCache';
 import {
   coreVitals,
@@ -312,7 +313,9 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
             <h3 id="recent-title">Recent visits</h3>
             <p class="hint">
               The newest page views that match the filters, up to 20. Click the chevron to see
-              everything that visit did.
+              everything that visit did. The Bot signal light is red for a visit that is likely a bot,
+              orange for one that possibly is and green otherwise; hover it for why. Every visit
+              still counts in every figure.
             </p>
             {
               data.recent.length === 0 ? (
@@ -322,6 +325,7 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
                   <table>
                     <thead>
                       <tr>
+                        <th class="bot">Bot signal</th>
                         <th>Time (UTC)</th>
                         <th>Place</th>
                         <th>Browser</th>
@@ -335,6 +339,14 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
                     <tbody>
                       {data.recent.map((v) => (
                         <tr>
+                          <td class="bot">
+                            <span
+                              class={`light ${v.bot.likelihood}`}
+                              title={v.bot.reasons.join(' ') || botLikelihoodLabels[v.bot.likelihood]}
+                            >
+                              <span class="visually-hidden">{botLikelihoodLabels[v.bot.likelihood]}</span>
+                            </span>
+                          </td>
                           <td class="when">{timeText(v.ts)}</td>
                           <td>{v.place}</td>
                           <td>{v.tech}</td>
@@ -345,7 +357,7 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
                           <td class="go">
                             <a
                               href={visitHref(v.visit)}
-                              aria-label={`Details for the visit at ${timeText(v.ts)} UTC`}
+                              aria-label={`Details for the visit at ${timeText(v.ts)} UTC${v.bot.likelihood === 'unlikely' ? '' : `, ${botLikelihoodLabels[v.bot.likelihood].toLowerCase()}`}`}
                               title="Details"
                             >
                               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -636,6 +648,15 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
       scroll-behavior: auto;
     }
   }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   td {
     a {
       color: inherit;
@@ -660,6 +681,28 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
     &.when {
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
+    }
+    &.bot {
+      white-space: nowrap;
+
+      .light {
+        display: block;
+        margin-inline: auto;
+        width: 0.75rem;
+        height: 0.75rem;
+        border-radius: var(--radius-full);
+        cursor: help;
+
+        &.likely {
+          background: var(--danger);
+        }
+        &.possible {
+          background: var(--warning);
+        }
+        &.unlikely {
+          background: var(--success);
+        }
+      }
     }
     /* The Details column fits its title, and its link fills the whole cell, so the entire cell
        is clickable. */
@@ -689,6 +732,9 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
     }
   }
   th {
+    &.bot {
+      text-align: center;
+    }
     &.go {
       width: 4rem;
       text-align: center;

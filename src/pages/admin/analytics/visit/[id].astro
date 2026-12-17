@@ -22,6 +22,7 @@ import {
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import ThemeToggle from '../../../../components/admin/ThemeToggle.astro';
 import { denyUnlessAdmin, privateHeaders } from '../../../../lib/adminAuth';
+import { botLikelihoodLabels } from '../../../../lib/botSignal';
 import { fetchVisit, VISIT_ID, type VisitDetail } from '../../../../lib/visitDetail';
 
 export const prerender = false;
@@ -102,6 +103,17 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
     {
       visit && (
         <main>
+          {visit.bot.likelihood !== 'unlikely' && (
+            <div class={`flag-note ${visit.bot.likelihood}`} role="note">
+              <strong>{botLikelihoodLabels[visit.bot.likelihood]}.</strong>
+              <ul>
+                {visit.bot.reasons.map((reason) => (
+                  <li>{reason}</li>
+                ))}
+              </ul>
+              <p>It is only a flag: this visit still counts in every figure.</p>
+            </div>
+          )}
           <section class="panel" aria-labelledby="facts-title">
             <h3 id="facts-title">Where it came from</h3>
             <dl>
@@ -290,6 +302,38 @@ const timeText = (ts: number) => new Date(ts).toISOString().slice(0, 16).replace
       tr.failed td {
         color: var(--danger);
       }
+      .flag-note {
+        padding: var(--space-3) var(--space-4);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--chip);
+        font-size: var(--fs-sm);
+
+        strong {
+          font-weight: 600;
+        }
+        ul {
+          display: grid;
+          gap: var(--space-2);
+          margin: var(--space-2) 0;
+          padding: 0;
+          list-style: none;
+        }
+        li {
+          padding-left: var(--space-3);
+          border-left: 3px solid var(--border-strong);
+        }
+        &.likely li {
+          border-left-color: var(--danger);
+        }
+        &.possible li {
+          border-left-color: var(--warning);
+        }
+        p {
+          margin: 0;
+        }
+      }
+
       .danger {
         border-color: var(--danger);
       }

@@ -4,6 +4,7 @@
  * reads the four tables for one `visit` ID straight from Turso, so a visit that just happened is
  * there at once and no column is left out.
  */
+import { assessBotVisit, type BotAssessment } from './botSignal';
 import { type Row, runBatch, type Statement } from './turso';
 
 /** The ID format /api/collect accepts: anything else cannot be a visit. */
@@ -38,6 +39,7 @@ export interface VisitDetail {
   facts: [label: string, value: string][];
   items: TimelineItem[];
   vitals: VitalItem[];
+  bot: BotAssessment;
 }
 
 /** The four statements that read one page view. The read-only Turso token is enough. */
@@ -88,6 +90,20 @@ const propsText = (json: Row[number] | undefined): string => {
       .join(' · ');
   } catch {
     return raw;
+  }
+};
+
+/** The `section` of an event's props JSON, or null when absent or not parseable. */
+const sectionOfProps = (json: Row[number] | undefined): string | null => {
+  const raw = text(json);
+  if (raw === null) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+    const section = (value as Record<string, unknown>).section;
+    return typeof section === 'string' ? section : null;
+  } catch {
+    return null;
   }
 };
 
@@ -184,5 +200,25 @@ export function buildVisit(results: Row[][]): VisitDetail | null {
         ),
       }),
     ),
+    bot: assessBotVisit({
+      events: events.map((r) => ({
+        name: String(r[4]),
+        ts: Number(r[0]),
+        section: sectionOfProps(r[5]),
+      })),
+      facts: view
+        ? {
+            country: text(view[0]),
+            city: text(view[1]),
+            browser: text(view[2]),
+            os: text(view[3]),
+            browserLang: text(view[4]),
+            referrer: text(view[5]),
+            ref: text(view[6]),
+            utmSource: text(view[7]),
+            device: any ? text(any[3]) : null,
+          }
+        : null,
+    }),
   };
 }
