@@ -54,9 +54,7 @@ export default defineConfig({
   build: { inlineStylesheets: 'auto' },
   vite: {
     build: {
-      // lightningcss merges animation-timeline into the `animation` shorthand, which browsers
-      // reject, so the progress bar and scroll reveals were dropped in production.
-      cssMinify: false,
+      cssMinify: 'lightningcss',
     },
   },
   prefetch: false,
