@@ -414,8 +414,10 @@ details[open] .plus-icon {
   @media (prefers-reduced-motion: no-preference) {
     [data-reveal] {
       animation: reveal-up linear backwards;
-      animation-timeline: view();
       animation-range: entry 0% cover 30%;
+      & {
+        animation-timeline: view();
+      }
     }
 
     [data-reveal="scale"] {
@@ -431,7 +433,9 @@ details[open] .plus-icon {
       transform-origin: 0 50%;
       background: var(--lime);
       animation: grow-x linear both;
-      animation-timeline: scroll(root block);
+      & {
+        animation-timeline: scroll(root block);
+      }
     }
   }
 }

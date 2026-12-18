@@ -65,8 +65,8 @@ const { t } = i18n(Astro.currentLocale);
 
     .back-to-top {
       animation: back-to-top-in linear both;
-      animation-timeline: --back-to-top-after;
       animation-range: exit-crossing 0% exit-crossing 80px;
+      & { animation-timeline: --back-to-top-after; }
 
       @media (prefers-reduced-motion: reduce) {
         animation-timing-function: steps(1, jump-start);
