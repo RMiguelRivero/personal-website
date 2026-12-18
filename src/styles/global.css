@@ -97,6 +97,19 @@ a {
   white-space: nowrap;
 }
 
+:root {
+  --arrow: url("/icons/arrow.svg");
+}
+
+.arrow-right {
+  display: inline-block;
+  inline-size: 1em;
+  block-size: 1em;
+  vertical-align: -0.125em;
+  background: currentColor;
+  mask: var(--arrow) center / contain no-repeat;
+}
+
 .skip-link {
   position: absolute;
   top: var(--space-2);

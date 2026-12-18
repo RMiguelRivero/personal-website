@@ -80,7 +80,7 @@ const caption = fill(t('experience.caption'), {
             <div class="when">
               <p class="year">
                 <time datetime={job.startDate}>{year}</time>
-                {current && <span aria-hidden="true"> →</span>}
+                {current && <span class="arrow-right" aria-hidden="true" />}
               </p>
               {when && <p class="range">{when}</p>}
               {length && <p class="length">{length}</p>}
@@ -162,6 +162,10 @@ const caption = fill(t('experience.caption'), {
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1;
+
+    & .arrow-right {
+      margin-inline-start: 0.2em;
+    }
   }
   .range,
   .length {
@@ -334,10 +338,14 @@ const caption = fill(t('experience.caption'), {
   }
 
   .highlights li::before {
-    content: "→" / "";
+    content: "";
     position: absolute;
     left: 0;
-    font-weight: 800;
+    top: 0.25em;
+    inline-size: 1em;
+    block-size: 1em;
+    background: currentColor;
+    mask: var(--arrow) center / contain no-repeat;
   }
   
   .job-card:not(.tile--lime) .highlights li::before {

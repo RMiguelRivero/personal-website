@@ -74,7 +74,7 @@ const source = String(status);
           <span class="visually-hidden">{t('error.requested')}: </span>
           <span class="method" aria-hidden="true">GET</span>
           <code class="path" title={path}>{shownPath}</code>
-          <span class="status" aria-hidden="true">→ {status}</span>
+          <span class="status" aria-hidden="true"><span class="arrow-right"></span> {status}</span>
         </p>
       </div>
 
@@ -90,7 +90,7 @@ const source = String(status);
           <p class="label">{action.caption ?? basics.name ?? 'MR.'}</p>
           <p class="card-title">
             <span>{action.title}</span>
-            <span class="arrow" aria-hidden="true">→</span>
+            <span class="arrow arrow-right" aria-hidden="true"></span>
           </p>
         </a>
       ))}

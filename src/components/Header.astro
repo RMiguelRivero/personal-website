@@ -402,9 +402,12 @@ const locales = Object.keys(languages) as Lang[];
       transition: background var(--dur), color var(--dur), border-color var(--dur);
 
       &::after {
-        content: "→";
+        content: "";
         font-size: var(--fs-lead);
-        line-height: 1;
+        inline-size: 1em;
+        block-size: 1em;
+        background: currentColor;
+        mask: var(--arrow) center / contain no-repeat;
         color: var(--fg-muted);
         transition: color var(--dur), translate var(--dur) var(--ease-out);
       }
@@ -431,9 +434,9 @@ const locales = Object.keys(languages) as Lang[];
       grid-column: 1 / -1;
     }
 
-    /* The CV tile downloads a file rather than jumping to a section: ↓, nudged down on hover. */
+    /* The CV tile downloads a file rather than jumping to a section: the arrow points down, nudged down on hover. */
     & .menu-download::after {
-      content: "↓";
+      rotate: 90deg;
     }
     & .menu-download:hover::after,
     & .menu-download:focus-visible::after {

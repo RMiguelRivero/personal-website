@@ -10,10 +10,7 @@ const { t } = i18n(Astro.currentLocale);
      page can pick its own trigger by giving an element `view-timeline: --back-to-top-after block`
      (the admin analytics page does this on its Overview section). -->
 <a class="back-to-top" href="#top" data-track="nav" data-track-source="back_to_top" aria-label={t('nav.backToTop')}>
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
-    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 19V5M5 12l7-7 7 7" />
-  </svg>
+  <span class="arrow-up" aria-hidden="true"></span>
 </a>
 
 <style>
@@ -53,6 +50,14 @@ const { t } = i18n(Astro.currentLocale);
     &:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 3px;
+    }
+
+    & .arrow-up {
+      inline-size: 20px;
+      block-size: 20px;
+      background: currentColor;
+      mask: var(--arrow) center / contain no-repeat;
+      rotate: -90deg;
     }
 
     @media (width >= 48rem) { display: none; }
