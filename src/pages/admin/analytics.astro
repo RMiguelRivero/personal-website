@@ -360,16 +360,7 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
                               aria-label={`Details for the visit at ${timeText(v.ts)} UTC${v.bot.likelihood === 'unlikely' ? '' : `, ${botLikelihoodLabels[v.bot.likelihood].toLowerCase()}`}`}
                               title="Details"
                             >
-                              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                                <path
-                                  d="M9 6l6 6-6 6"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  stroke-width="2"
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
-                                />
-                              </svg>
+                              <span class="chevron-right" aria-hidden="true"></span>
                             </a>
                           </td>
                         </tr>
@@ -728,6 +719,13 @@ const title = `Analytics · last ${range} days${filtered ? ' · filtered' : ''}`
           outline: 2px solid var(--accent);
           outline-offset: -2px;
         }
+      }
+
+      .chevron-right {
+        inline-size: 20px;
+        block-size: 20px;
+        background: currentColor;
+        mask: url("/icons/chevron-right.svg") center / contain no-repeat;
       }
     }
   }

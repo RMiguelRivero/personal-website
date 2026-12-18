@@ -25,10 +25,7 @@ const locales = Object.keys(languages) as Lang[];
     <div class="tools">
       {cv && (
         <a class="cv-pill" href={cv.href} download={cv.filename} type="application/pdf" aria-label={t('cv.download')} title={t('cv.download')} data-track="cv" data-track-source="header">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"
-          fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
-        </svg>
+        <span class="download" aria-hidden="true"></span>
           <span aria-hidden="true">{t('cv.short')}</span>
         </a>
       )}
@@ -45,15 +42,8 @@ const locales = Object.keys(languages) as Lang[];
         ))}
       </div>
       <button class="icon-btn theme-toggle" type="button" aria-label={t('theme.dark')} aria-pressed="true" data-theme-toggle>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="sun">
-          <circle cx="12" cy="12" r="4" fill="currentColor" />
-          <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </g>
-        </svg>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="moon">
-          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="currentColor" />
-        </svg>
+        <span class="sun" aria-hidden="true"></span>
+        <span class="moon" aria-hidden="true"></span>
       </button>
       <button class="icon-btn menu-toggle" type="button" popovertarget="site-menu" aria-label={t('nav.menu')}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"
@@ -263,7 +253,11 @@ const locales = Object.keys(languages) as Lang[];
     text-decoration: none;
     transition: background var(--dur), color var(--dur), border-color var(--dur);
 
-    & svg {
+    & .download {
+      inline-size: 16px;
+      block-size: 16px;
+      background: currentColor;
+      mask: var(--download) center / contain no-repeat;
       transition: translate var(--dur) var(--ease-out);
     }
 
@@ -272,7 +266,7 @@ const locales = Object.keys(languages) as Lang[];
       background: var(--lime);
       color: var(--on-lime);
 
-      & svg { translate: 0 2px; }
+      & .download { translate: 0 2px; }
     }
 
     &:focus-visible {
@@ -310,9 +304,22 @@ const locales = Object.keys(languages) as Lang[];
   }
 
   .theme-toggle {
-    & svg { grid-area: 1 / 1; transition: color var(--dur); }
-    & .sun { color: light-dark(var(--fg), transparent); }
-    & .moon { color: light-dark(transparent, var(--fg)); }
+    & .sun,
+    & .moon {
+      grid-area: 1 / 1;
+      inline-size: 18px;
+      block-size: 18px;
+      background: currentColor;
+      transition: color var(--dur);
+    }
+    & .sun {
+      mask: var(--sun) center / contain no-repeat;
+      color: light-dark(var(--fg), transparent);
+    }
+    & .moon {
+      mask: var(--moon) center / contain no-repeat;
+      color: light-dark(transparent, var(--fg));
+    }
   }
 
   .menu-toggle {

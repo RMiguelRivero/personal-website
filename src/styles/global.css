@@ -99,6 +99,9 @@ a {
 
 :root {
   --arrow: url("/icons/arrow.svg");
+  --download: url("/icons/download.svg");
+  --sun: url("/icons/sun.svg");
+  --moon: url("/icons/moon.svg");
 }
 
 .arrow-right {
