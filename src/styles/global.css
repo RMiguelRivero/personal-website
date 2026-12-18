@@ -57,11 +57,6 @@ svg {
   display: block;
   max-width: 100%;
 }
-.icon {
-  display: inline-block;
-  flex-shrink: 0;
-  fill: currentColor;
-}
 
 a {
   color: inherit;
@@ -245,11 +240,6 @@ a {
   line-height: 1.4;
   color: var(--fg);
   white-space: nowrap;
-
-  & .icon {
-    width: 1em;
-    height: 1em;
-  }
 }
 
 .chip-list {
