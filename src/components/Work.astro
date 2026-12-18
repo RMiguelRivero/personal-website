@@ -100,35 +100,37 @@ const caption = fill(t('experience.caption'), {
                   <span class="role" itemprop="roleName">
                     {job.position}
                   </span>
-                  {job.summary && <span class="one-liner">{job.summary}</span>}
+                  {job.summary && <span class="one-liner"><span>{job.summary}</span></span>}
                 </div>
                 <span class="plus-icon" aria-hidden="true" />
               </summary>
 
               <div class="job-body">
-                {job.industry || job.location ? (
-                  <ul class="chip-list meta">
-                    {job.industry && <li class="chip">{job.industry}</li>}
-                    {job.location && <li class="chip">{job.location}</li>}
-                  </ul>
-                ) : null}
-                {highlights.length > 0 && (
-                  <ul class="highlights">
-                    {highlights.map((highlight) => (
-                      <li>{highlight}</li>
-                    ))}
-                  </ul>
-                )}
-                {stack.length > 0 && (
-                  <div class="stack">
-                    <p class="label">{t('tile.stack')}</p>
-                    <ul class="chip-list">
-                      {stack.map((tech) => (
-                        <li class="chip">{tech}</li>
+                <div class="job-content">
+                  {job.industry || job.location ? (
+                    <ul class="chip-list meta">
+                      {job.industry && <li class="chip">{job.industry}</li>}
+                      {job.location && <li class="chip">{job.location}</li>}
+                    </ul>
+                  ) : null}
+                  {highlights.length > 0 && (
+                    <ul class="highlights">
+                      {highlights.map((highlight) => (
+                        <li>{highlight}</li>
                       ))}
                     </ul>
-                  </div>
-                )}
+                  )}
+                  {stack.length > 0 && (
+                    <div class="stack">
+                      <p class="label">{t('tile.stack')}</p>
+                      <ul class="chip-list">
+                        {stack.map((tech) => (
+                          <li class="chip">{tech}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </div>
             </details>
           </li>
@@ -195,24 +197,22 @@ const caption = fill(t('experience.caption'), {
     }
   }
 
-  .jobs {
-    interpolate-size: allow-keywords;
-  }
-
   .job-card::details-content {
-    block-size: 0;
-    overflow: clip;
+    display: grid;
+    grid-template-rows: 0fr;
+    content-visibility: visible;
   }
 
   .job-card[open]::details-content {
-    block-size: auto;
+    grid-template-rows: 1fr;
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .job-card::details-content {
-      transition:
-        block-size 420ms var(--ease-out),
-        content-visibility 420ms allow-discrete;
+      transition: grid-template-rows 420ms var(--ease-out);
+    }
+    .job-body {
+      transition: visibility 420ms;
     }
   }
 
@@ -256,14 +256,20 @@ const caption = fill(t('experience.caption'), {
   .one-liner {
     grid-column: 1 / -1;
     grid-row: 3;
-    display: block;
+    display: grid;
+    grid-template-rows: 1fr;
     margin-top: var(--space-2);
     color: var(--fg-muted);
     line-height: 1.5;
+
+    & > span {
+      min-block-size: 0;
+      overflow: clip;
+    }
   }
   
   .job-card[open] .one-liner {
-    block-size: 0;
+    grid-template-rows: 0fr;
     margin-top: 0;
     opacity: 0;
     visibility: hidden;
@@ -271,9 +277,8 @@ const caption = fill(t('experience.caption'), {
 
   @media (prefers-reduced-motion: no-preference) {
     .one-liner {
-      overflow: clip;
       transition:
-        block-size 420ms var(--ease-out),
+        grid-template-rows 420ms var(--ease-out),
         margin-top 420ms var(--ease-out),
         opacity 420ms var(--ease-out),
         visibility 420ms allow-discrete;
@@ -287,6 +292,14 @@ const caption = fill(t('experience.caption'), {
   }
 
   .job-body {
+    min-block-size: 0;
+    overflow: clip;
+  }
+  .job-card:not([open]) .job-body {
+    visibility: hidden;
+  }
+
+  .job-content {
     padding-top: var(--space-6);
   }
 
