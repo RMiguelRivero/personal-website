@@ -60,7 +60,7 @@ const source = String(status);
 
   <section id="top" class="error-page container" aria-labelledby="error-title">
     <p class="code" aria-hidden="true" data-enter style="--i:0">
-      <span class="gradient-text">{status}</span><span class="dot">.</span>
+      <span class="gradient-text">{status}.</span>
     </p>
 
     <div class="bento">
@@ -113,16 +113,10 @@ const source = String(status);
     margin-block-end: var(--space-8);
     font-variant-numeric: tabular-nums;
 
-    /* The negative letter-spacing also follows the last digit, so the span's box ends before the
-       glyph does, and background-clip: text cuts off what sticks out. Pad the box back out to
-       the glyph's edge, and pull the dot back by the same amount so nothing moves. */
+    /* The negative letter-spacing also follows the dot, so the span's box ends before the glyph
+       does, and background-clip: text would cut off what sticks out. */
     & .gradient-text {
       padding-inline-end: 0.06em;
-      margin-inline-end: -0.06em;
-    }
-
-    & .dot {
-      color: var(--accent);
     }
   }
 

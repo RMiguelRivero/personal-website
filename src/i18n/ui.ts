@@ -21,6 +21,7 @@ const en = {
   'nav.top': 'back to top',
   'nav.backToTop': 'Back to top',
   'theme.dark': 'Dark',
+  'snow.toggle': 'Snow',
   'lang.switch': 'Language',
   'nav.menu': 'Menu',
 
@@ -100,6 +101,7 @@ const es: Record<UIKey, string> = {
   'nav.top': 'volver arriba',
   'nav.backToTop': 'Volver arriba',
   'theme.dark': 'Oscuro',
+  'snow.toggle': 'Nieve',
   'lang.switch': 'Idioma',
   'nav.menu': 'Menú',
 
