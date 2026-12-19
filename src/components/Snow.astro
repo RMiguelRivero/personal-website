@@ -1,0 +1,36 @@
+<canvas class="snow" aria-hidden="true" hidden></canvas>
+
+<style is:inline>
+  .snow {
+    position: fixed;
+    z-index: 55;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    color: white;
+    pointer-events: none;
+
+    [data-theme='light'] & {
+      color: oklch(0.72 0.04 240);
+    }
+  }
+
+  .icon-btn.snow-toggle {
+    &[hidden] { display: none; }
+    &[aria-pressed='false'] { color: var(--fg-muted); }
+
+    & .snowflake {
+      inline-size: 18px;
+      block-size: 18px;
+      background: currentColor;
+      mask: url("/icons/snowflake.svg") center / contain no-repeat;
+    }
+  }
+</style>
+
+<script>
+  import { letItSnow } from '../lib/snow/animation';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.snow');
+  if (canvas) letItSnow(canvas, document.querySelector<HTMLButtonElement>('[data-snow-toggle]'), 'icon');
+</script>
